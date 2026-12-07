@@ -170,7 +170,7 @@ module Babeltrace2Gen
 
       @assigns_automatic_event_class_id = assigns_automatic_event_class_id
       @event_classes = event_classes.collect do |ec|
-        if ec[:id].nil? != (@assigns_automatic_event_class_id.nil? || @assigns_automatic_event_class_id.nil)
+        if ec[:id].nil? != (@assigns_automatic_event_class_id.nil? || @assigns_automatic_event_class_id)
           raise 'Incorrect id scheme'
         end
 
@@ -739,8 +739,19 @@ module Babeltrace2Gen
     end
   end
 
+  # Setting a dynamic array or BLOB needs its length: downstream models must
+  # give these a length_field_location (reading them doesn't).
+  module BTLengthFieldMember
+    def length_field_member
+      raise "#{self.class}: setting it requires a length_field_location in the model" unless @length_field_location
+
+      @length_field_location.member
+    end
+  end
+
   class BTFieldClass::Array::Dynamic < BTFieldClass::Array
     extend BTFromH
+    include BTLengthFieldMember
 
     module WithLengthField
       attr_reader :length_field_location
@@ -780,7 +791,7 @@ module Babeltrace2Gen
     end
 
     def get_setter(field:, arg_variables:)
-      length_field = @length_field_location.member
+      length_field = length_field_member
       pr "bt_field_array_dynamic_set_length(#{field}, #{length_field.name});"
       usr_var = bt_get_variable(arg_variables, is_array: true)
       pr "for(uint64_t _i=0; _i < #{length_field.name} ; _i++)"
@@ -852,6 +863,7 @@ module Babeltrace2Gen
 
   class BTFieldClass::Blob::Dynamic < BTFieldClass::Blob
     extend BTFromH
+    include BTLengthFieldMember
 
     attr_reader :length_field_location
 
@@ -879,7 +891,7 @@ module Babeltrace2Gen
     end
 
     def get_setter(field:, arg_variables:)
-      length_field = @length_field_location.member
+      length_field = length_field_member
       usr_var = bt_get_variable(arg_variables)
       pr "bt_field_blob_dynamic_set_length(#{field}, #{length_field.name});"
       pr "memcpy(bt_field_blob_get_data(#{field}), #{usr_var.name}, #{length_field.name});"

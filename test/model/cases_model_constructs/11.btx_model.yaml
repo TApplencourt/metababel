@@ -1,0 +1,8 @@
+:stream_classes:
+- :name: sc
+  :assigns_automatic_event_class_id: false
+  :event_classes:
+  - :name: event_1
+    :id: 10
+  - :name: event_2
+    :id: 20
