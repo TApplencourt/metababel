@@ -128,8 +128,8 @@ def mock_user_callbacks(component)
 
   assert(component.include?(:btx_component_downstream_model),
          'Need to provide :btx_component_downstream_model when generating callbacks for SOURCE')
-  opt_log = component.key?(:btx_log_path) ? '-i %<btx_log_path>s' : ''
-  command = "ruby ./bin/btx_gen_source_callbacks #{opt_log} -o %<btx_component_path>s/callbacks.c" % component
+  opt_log = component.key?(:btx_log_path) ? "-i #{component[:btx_log_path]}" : ''
+  command = "ruby ./bin/btx_gen_source_callbacks #{opt_log} -o #{component[:btx_component_path]}/callbacks.c"
   run_command(command)
 end
 
@@ -147,27 +147,26 @@ module GenericTest
 
   def test_run
     # Provide components default values
-    sanitized_components = btx_components.map { |c| get_component_with_default_values(c) }
-                                         .filter do |c|
-                                           next true unless c[:btx_compile]
+    sanitized_components = btx_components.map { |c| get_component_with_default_values(c) }.filter do |c|
+      next true unless c[:btx_compile]
 
-                                           # Validate files
-                                           usr_assert_files(c)
-                                           # Generate Metababel
-                                           next unless run_and_continue(get_component_generation_command(c),
-                                                                        c, :btx_metababel_generation_fail)
+      # Validate files
+      usr_assert_files(c)
+      # Generate Metababel
+      next unless run_and_continue(get_component_generation_command(c),
+                                   c, :btx_metababel_generation_fail)
 
-                                           # Copy user files
-                                           c.keys.grep(/_file_usr/) do |key|
-                                             assert_nothing_raised do
-                                               FileUtils.cp(c[key], c[:btx_component_path])
-                                             end
-                                           end
-                                           # Mock user callbacks
-                                           mock_user_callbacks(c)
-                                           # Compile
-                                           run_and_continue(get_component_compilation_command(c), c,
-                                                            :btx_compilation_should_fail)
+      # Copy user files
+      c.keys.grep(/_file_usr/) do |key|
+        assert_nothing_raised do
+          FileUtils.cp(c[key], c[:btx_component_path])
+        end
+      end
+      # Mock user callbacks
+      mock_user_callbacks(c)
+      # Compile
+      run_and_continue(get_component_compilation_command(c), c,
+                       :btx_compilation_should_fail)
     end
     return if sanitized_components.empty?
 
