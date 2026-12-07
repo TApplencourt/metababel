@@ -158,7 +158,7 @@ typedef struct btx_message_iterator_s btx_message_iterator_t;
 <% end %>
 
 void btx_register_usr_callbacks(void *btx_handle);
-void btx_unregister_callbacks(common_data_t *common_data);
+void btx_internal_unregister_callbacks(common_data_t *common_data);
 
 /* Component's private data, common to all component types */
 common_data_t *btx_common_data_create(const bt_value *params);
@@ -180,8 +180,9 @@ btx_initialize_status_from_add_port(bt_self_component_add_port_status status) {
 }
 
 bt_component_class_get_supported_mip_versions_method_status
-btx_get_supported_mip_versions(
-    bt_self_component_class_<%= options[:'component-type'].downcase %> *self_component_class,
+btx_internal_get_supported_mip_versions(
+    bt_self_component_class_<%= options[:'component-type'].downcase %>
+        *self_component_class,
     const bt_value *params, void *initialize_method_data,
     bt_logging_level logging_level,
     bt_integer_range_set_unsigned *supported_versions);
@@ -195,7 +196,7 @@ typedef void <%= e.name_sanitized %>_static_callback_f(
 void btx_register_callbacks_<%= e.name_sanitized %>(
     void *btx_handle, <%= e.name_sanitized %>_static_callback_f *callback);
 
-void btx_call_callbacks_<%= e.name_sanitized %>(
+void btx_internal_call_callbacks_<%= e.name_sanitized %>(
     common_data_t *common_data, <%= e.args.map{ |s| s.type }.join(", ") %>);
 <% end %>
 

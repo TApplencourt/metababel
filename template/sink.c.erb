@@ -54,7 +54,7 @@ sink_consume(bt_self_component_sink *self_component_sink) {
       continue;
     }
 
-    btx_upstream_dispatch_message(common_data, upstream_message);
+    btx_internal_upstream_dispatch_message(common_data, upstream_message);
     bt_message_put_ref(upstream_message);
   }
 end:
@@ -146,7 +146,7 @@ BT_PLUGIN(<%= options[:'plugin-name'] %>);
 BT_PLUGIN_SINK_COMPONENT_CLASS(<%= options[:'component-name'] %>, sink_consume);
 
 BT_PLUGIN_SINK_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD(
-    <%= options[:'component-name'] %>, btx_get_supported_mip_versions);
+    <%= options[:'component-name'] %>, btx_internal_get_supported_mip_versions);
 BT_PLUGIN_SINK_COMPONENT_CLASS_INITIALIZE_METHOD(
     <%= options[:'component-name'] %>, sink_initialize);
 BT_PLUGIN_SINK_COMPONENT_CLASS_FINALIZE_METHOD(

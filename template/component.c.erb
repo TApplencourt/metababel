@@ -23,7 +23,7 @@ void btx_register_callbacks_<%= e.name_sanitized %>(
       callback;
 }
 
-void btx_call_callbacks_<%= e.name_sanitized %>(
+void btx_internal_call_callbacks_<%= e.name_sanitized %>(
     common_data_t *common_data,
     <%= e.args.map{ |s| "#{s.type} #{s.name}" }.join(", ") %>) {
 
@@ -64,7 +64,8 @@ btx_common_data_init_usr(common_data_t *common_data) {
   if (common_data->memory_error)
     return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
   /* Call initialize_component */
-  btx_call_callbacks_initialize_component(common_data, &common_data->usr_data);
+  btx_internal_call_callbacks_initialize_component(common_data,
+                                                   &common_data->usr_data);
   /* Call read callbacks */
   btx_call_callbacks_read_params(common_data, common_data->usr_data,
                                  common_data->btx_params);
@@ -88,7 +89,7 @@ void btx_common_data_destroy(common_data_t *common_data) {
   bt_message_iterator_put_ref(common_data->message_iterator);
 <% end %>
   /* Delete name_to_dispatchers */
-  btx_unregister_callbacks(common_data);
+  btx_internal_unregister_callbacks(common_data);
   /* We allocate it, we need to free it */
   free(common_data->btx_params);
   free(common_data->static_callbacks);
@@ -99,8 +100,9 @@ void btx_common_data_destroy(common_data_t *common_data) {
 /* Advertise support for MIP version 1, required for CTF2 features such as
  * BLOB fields. Without this method a component defaults to MIP 0 only. */
 bt_component_class_get_supported_mip_versions_method_status
-btx_get_supported_mip_versions(
-    bt_self_component_class_<%= options[:'component-type'].downcase %> *self_component_class,
+btx_internal_get_supported_mip_versions(
+    bt_self_component_class_<%= options[:'component-type'].downcase %>
+        *self_component_class,
     const bt_value *params, void *initialize_method_data,
     bt_logging_level logging_level,
     bt_integer_range_set_unsigned *supported_versions) {
@@ -110,7 +112,7 @@ btx_get_supported_mip_versions(
   return BT_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD_STATUS_OK;
 }
 
-void btx_unregister_callbacks(common_data_t *common_data) {
+void btx_internal_unregister_callbacks(common_data_t *common_data) {
   name_to_dispatcher_t *current, *tmp;
   HASH_ITER(hh, common_data->name_to_dispatcher, current, tmp) {
     HASH_DEL(common_data->name_to_dispatcher, current);

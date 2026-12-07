@@ -55,8 +55,8 @@ static void btx_dispatch_<%= dispatcher.name_sanitized %>(
 
 <% end %>
 
-bool btx_upstream_dispatch_message(common_data_t *common_data,
-                                   const bt_message *upstream_message) {
+bool btx_internal_upstream_dispatch_message(
+    common_data_t *common_data, const bt_message *upstream_message) {
   /* Borrow the event message's event and its class */
   const bt_event *event = bt_message_event_borrow_event_const(upstream_message);
   const bt_event_class *event_class = bt_event_borrow_class_const(event);
@@ -75,7 +75,7 @@ bool btx_upstream_dispatch_message(common_data_t *common_data,
 
 static void __attribute__((unused))
 _btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
-                      void *btx_dispatch_p, const char *id, void *callback) {
+                        void *btx_dispatch_p, const char *id, void *callback) {
 
   name_to_dispatcher_t *s = NULL;
 
@@ -116,9 +116,10 @@ void btx_register_callbacks_<%= dispatch_type.name_sanitized %>(
     void *btx_handle,
     <%= dispatch_type.name_sanitized %>_callback_f *callback) {
   <% dispatch_type.matched_dispatchers.each do |dispatcher| %>
-  _btx_register_callbacks(btx_handle, "<%= dispatcher.name %>",
-                        (void *)&btx_dispatch_<%= dispatcher.name_sanitized %>,
-                        "<%= dispatch_type.id %>", (void *)callback);
+  _btx_register_callbacks(
+      btx_handle, "<%= dispatcher.name %>",
+      (void *)&btx_dispatch_<%= dispatcher.name_sanitized %>,
+      "<%= dispatch_type.id %>", (void *)callback);
   <% end %>
 }
 <% end %>
