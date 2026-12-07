@@ -6,12 +6,14 @@
 #include <stdio.h>
 <% end %>
 
-void btx_populate_params(common_data_t *common_data) {
+/* Returns false if a parameter has the wrong type */
+bool btx_populate_params(common_data_t *common_data) {
   <% if params_definition %>
   const bt_value *_params = common_data->params;
   btx_params_t *_usr_params = common_data->btx_params;
   <%= params_definition %>
   <% end %>
+  return true;
 }
 
 <% static_callback_types.each do |e| %>
@@ -33,35 +35,57 @@ void btx_call_callbacks_<%= e.name_sanitized %>(
 }
 <% end %>
 
+/* Returns NULL on memory error */
 common_data_t *btx_common_data_create(const bt_value *params) {
   common_data_t *common_data =
       (common_data_t *)calloc(1, sizeof(common_data_t));
+  if (!common_data)
+    return NULL;
   common_data->static_callbacks =
       (static_callbacks_t *)calloc(1, sizeof(static_callbacks_t));
   common_data->btx_params = (btx_params_t *)calloc(1, sizeof(btx_params_t));
   common_data->params = params;
   bt_value_get_ref(common_data->params);
+  if (!common_data->static_callbacks || !common_data->btx_params) {
+    btx_common_data_destroy(common_data);
+    return NULL;
+  }
   return common_data;
 }
 
 /* Read the parameters, then let the user initialize the component */
-void btx_common_data_init_usr(common_data_t *common_data) {
+bt_component_class_initialize_method_status
+btx_common_data_init_usr(common_data_t *common_data) {
   /* Read parameters */
-  btx_populate_params(common_data);
+  if (!btx_populate_params(common_data))
+    return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_ERROR;
   /* Register User Callbacks */
   btx_register_usr_callbacks((void *)common_data);
+  if (common_data->memory_error)
+    return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
   /* Call initialize_component */
   btx_call_callbacks_initialize_component(common_data, &common_data->usr_data);
   /* Call read callbacks */
   btx_call_callbacks_read_params(common_data, common_data->usr_data,
                                  common_data->btx_params);
+  return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
 
-void btx_common_data_destroy(common_data_t *common_data) {
+/* Component finalization: the user initialized the component */
+void btx_common_data_finalize(common_data_t *common_data) {
   /* Finalize Component */
   btx_call_callbacks_finalize_component(common_data, common_data->usr_data);
+  btx_common_data_destroy(common_data);
+}
+
+/* Also used when the initialization fails, so common_data can be partially
+ * initialized */
+void btx_common_data_destroy(common_data_t *common_data) {
 <% if ['SOURCE', 'FILTER'].include?(options[:'component-type']) %>
   btx_downstream_trace_destroy(common_data);
+<% elsif options[:'component-type'] == 'SINK' %>
+  /* NULL once put, at the end of the iteration */
+  bt_message_iterator_put_ref(common_data->message_iterator);
 <% end %>
   /* Delete name_to_dispatchers */
   btx_unregister_callbacks(common_data);

@@ -86,9 +86,17 @@ _btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
   if (!s) {
     // We didn't find the dispatcher, so we need to create it.
     s = (name_to_dispatcher_t *)malloc(sizeof(name_to_dispatcher_t));
+    callbacks_t *callbacks = (callbacks_t *)calloc(1, sizeof(callbacks_t));
+    if (!s || !callbacks) {
+      free(s);
+      free(callbacks);
+      /* Reported by btx_common_data_init_usr */
+      ((common_data_t *)btx_handle)->memory_error = true;
+      return;
+    }
     s->name = dispatcher_name;
     s->dispatcher = btx_dispatch_p;
-    s->callbacks = (callbacks_t *)calloc(1, sizeof(callbacks_t));
+    s->callbacks = callbacks;
     // 2. Register it
     HASH_ADD_KEYPTR(hh, *name_to_dispatcher, s->name, strlen(s->name), s);
   }

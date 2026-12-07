@@ -49,3 +49,24 @@ class TestUserParamsDefault < Test::Unit::TestCase
     ]
   end
 end
+
+class TestUserParamsBadType < Test::Unit::TestCase
+  # A parameter of the wrong type makes the component initialization fail
+  # (instead of exiting the process).
+  include GenericTest
+  extend VariableAccessor
+  include VariableClassAccessor
+
+  def self.startup
+    @btx_components = [
+      {
+        btx_component_type: 'SOURCE',
+        btx_component_downstream_model: './test/model/cases_usr_params/1.btx_model.yaml',
+        btx_component_params_model: './test/model/cases_usr_params/1.btx_params.yaml',
+        btx_component_params: 'param_1=1',
+        btx_file_usr_callbacks: './test/model/cases_usr_params/2.callbacks.c',
+      },
+    ]
+    @btx_graph_error = 'Component initialization method failed'
+  end
+end

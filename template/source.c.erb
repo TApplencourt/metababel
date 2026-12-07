@@ -29,6 +29,10 @@ source_message_iterator_next(bt_self_message_iterator *self_message_iterator,
   // Avoid C++ crosses initialization warning
   btx_source_status_t status;
 
+  /* An allocation failed while creating or pushing messages */
+  if (message_iterator_private_data->common_data->memory_error)
+    return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_MEMORY_ERROR;
+
   /* When you return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_END, you must
    * not put any message into the message array */
   switch (message_iterator_private_data->state) {
@@ -88,15 +92,22 @@ static bt_component_class_initialize_method_status
 source_initialize(bt_self_component_source *self_component_source,
                   bt_self_component_source_configuration *configuration,
                   const bt_value *params, void *initialize_method_data) {
+  bt_component_class_initialize_method_status status;
+
   /* Allocate a private data structure */
   common_data_t *common_data = btx_common_data_create(params);
+  if (!common_data)
+    return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
 
   /* Upcast `self_component_source` to the `bt_self_component` type */
   bt_self_component *self_component =
       bt_self_component_source_as_self_component(self_component_source);
 
   /* Instantiate a `downstream_trace` and all the children stream */
-  btx_downstream_trace_create(common_data, self_component);
+  if (!btx_downstream_trace_create(common_data, self_component)) {
+    status = BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
+    goto error;
+  }
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(self_component, common_data);
@@ -108,12 +119,22 @@ source_initialize(bt_self_component_source *self_component_source,
    * a filter or a sink component. Once a downstream component is
    * connected, it can create our message iterator.
    */
-  bt_self_component_source_add_output_port(self_component_source, "out", NULL,
-                                           NULL);
+  status = btx_initialize_status_from_add_port(
+      bt_self_component_source_add_output_port(self_component_source, "out",
+                                               NULL, NULL));
+  if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
+    goto error;
 
-  btx_common_data_init_usr(common_data);
+  status = btx_common_data_init_usr(common_data);
+  if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
+    goto error;
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
+
+error:
+  /* The finalization method isn't called when the initialization fails */
+  btx_common_data_destroy(common_data);
+  return status;
 }
 
 /*
@@ -127,6 +148,8 @@ source_message_iterator_initialize(
   /* Allocate a private data structure */
   btx_message_iterator_t *message_iterator_private_data =
       (btx_message_iterator_t *)calloc(1, sizeof(btx_message_iterator_t));
+  if (!message_iterator_private_data)
+    return BT_MESSAGE_ITERATOR_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
 
   message_iterator_private_data->state = BTX_SOURCE_STATE_INITIALIZING;
 
@@ -148,7 +171,7 @@ source_message_iterator_initialize(
 }
 
 static void source_finalize(bt_self_component_source *self_component_source) {
-  btx_common_data_destroy((common_data_t *)bt_self_component_get_data(
+  btx_common_data_finalize((common_data_t *)bt_self_component_get_data(
       bt_self_component_source_as_self_component(self_component_source)));
 }
 

@@ -30,6 +30,11 @@ _btx_push_message(btx_message_iterator_t *message_iterator_private_data,
     DL_DELETE(message_iterator_private_data->pool, elt);
   } else {
     elt = (struct el *)malloc(sizeof *elt);
+    if (!elt) {
+      bt_message_put_ref(message);
+      message_iterator_private_data->common_data->memory_error = true;
+      return;
+    }
   }
   elt->message = message;
   DL_APPEND(message_iterator_private_data->queue, elt);
@@ -51,6 +56,11 @@ void btx_downstream_push_message(
     btx_message_iterator_t *message_iterator_private_data,
     const bt_message *message) {
 
+  /* Message creation failed */
+  if (!message) {
+    message_iterator_private_data->common_data->memory_error = true;
+    return;
+  }
   <% unless options[:'disable-callbaks'].include?('on_downstream') %>
   on_downstream_message_callback_f *p =
       (on_downstream_message_callback_f *)message_iterator_private_data
@@ -67,6 +77,22 @@ void btx_downstream_push_message(
 void btx_downstream_message_iterator_finalize(
     btx_message_iterator_t *message_iterator_private_data) {
   struct el *elt, *tmp;
+  /* Messages never sent downstream */
+  DL_FOREACH_SAFE(message_iterator_private_data->queue, elt, tmp) {
+    DL_DELETE(message_iterator_private_data->queue, elt);
+    bt_message_put_ref(elt->message);
+    free(elt);
+  }
+  <% if stream_classes.any?(&:packet_context_field_class) %>
+  /* Packets never ended */
+  common_data_t *common_data = message_iterator_private_data->common_data;
+  if (common_data->downstream_packets) {
+    for (int i = 0; i < <%= stream_classes.size %>; i++)
+      bt_packet_put_ref(common_data->downstream_packets[i]);
+    free(common_data->downstream_packets);
+    common_data->downstream_packets = NULL;
+  }
+  <% end %>
   DL_FOREACH_SAFE(message_iterator_private_data->pool, elt, tmp) {
     DL_DELETE(message_iterator_private_data->pool, elt);
     free(elt);
@@ -82,11 +108,18 @@ btx_downstream_trace_class_create_rec(bt_self_component *_self_component) {
 
 static bt_trace *btx_downstream_trace_create_rec(bt_trace_class *trace_class) {
   bt_trace *trace = bt_trace_create(trace_class);
+  if (!trace)
+    return NULL;
   <% stream_classes.each_with_index do |_,i| %>
   {
     bt_stream_class *stream_class =
         bt_trace_class_borrow_stream_class_by_index(trace_class, <%= i %>);
-    bt_stream_put_ref(bt_stream_create(stream_class, trace));
+    bt_stream *stream = bt_stream_create(stream_class, trace);
+    if (!stream) {
+      bt_trace_put_ref(trace);
+      return NULL;
+    }
+    bt_stream_put_ref(stream);
   }
   <% end %>
   return trace;
@@ -112,16 +145,23 @@ static void btx_streams_put_ref(bt_trace *trace) {
   <% end %>
 }
 
-void btx_downstream_trace_create(common_data_t *common_data,
+bool btx_downstream_trace_create(common_data_t *common_data,
                                  bt_self_component *self_component) {
   bt_trace_class *trace_class =
       btx_downstream_trace_class_create_rec(self_component);
+  if (!trace_class)
+    return false;
   common_data->downstream_trace = btx_downstream_trace_create_rec(trace_class);
-  btx_streams_get_ref(common_data->downstream_trace); // ??
   bt_trace_class_put_ref(trace_class);
+  if (!common_data->downstream_trace)
+    return false;
+  btx_streams_get_ref(common_data->downstream_trace); // ??
+  return true;
 }
 
 void btx_downstream_trace_destroy(common_data_t *common_data) {
+  if (!common_data->downstream_trace)
+    return;
   btx_streams_put_ref(common_data->downstream_trace); // ??
   /* We allocate it, we need to put ref */
   bt_trace_put_ref(common_data->downstream_trace);
@@ -136,6 +176,10 @@ void btx_push_messages_stream_beginning(
   <% if stream_classes.any?(&:packet_context_field_class) %>
   common_data->downstream_packets =
       (bt_packet **)calloc(<%= stream_classes.size %>, sizeof(bt_packet *));
+  if (!common_data->downstream_packets) {
+    common_data->memory_error = true;
+    return;
+  }
   <% end %>
   <% stream_classes.each_with_index do |s,i| %>
   {
@@ -149,9 +193,12 @@ void btx_push_messages_stream_beginning(
      * context fields keep their default values. */
     bt_packet *packet = bt_packet_create(stream);
     common_data->downstream_packets[<%= i %>] = packet;
-    btx_downstream_push_message(
-        message_iterator_private_data,
-        bt_message_packet_beginning_create(self_message_iterator, packet));
+    if (packet)
+      btx_downstream_push_message(
+          message_iterator_private_data,
+          bt_message_packet_beginning_create(self_message_iterator, packet));
+    else
+      common_data->memory_error = true;
     <% end %>
   }
   <% end %>
@@ -170,12 +217,16 @@ void btx_push_messages_stream_end(
     bt_stream *stream = bt_trace_borrow_stream_by_index(trace, <%= i %>);
     <% if s.packet_context_field_class %>
     /* Close the stream's packet before ending the stream */
-    bt_packet *packet = common_data->downstream_packets[<%= i %>];
-    btx_downstream_push_message(
-        message_iterator_private_data,
-        bt_message_packet_end_create(self_message_iterator, packet));
-    bt_packet_put_ref(packet);
-    common_data->downstream_packets[<%= i %>] = NULL;
+    bt_packet *packet = common_data->downstream_packets
+                            ? common_data->downstream_packets[<%= i %>]
+                            : NULL;
+    if (packet) {
+      btx_downstream_push_message(
+          message_iterator_private_data,
+          bt_message_packet_end_create(self_message_iterator, packet));
+      bt_packet_put_ref(packet);
+      common_data->downstream_packets[<%= i %>] = NULL;
+    }
     <% end %>
     bt_message *message =
         bt_message_stream_end_create(self_message_iterator, stream);
@@ -211,7 +262,13 @@ void btx_push_message_<%= e.name_sanitized %>(
   <% if stream_classes[e.index_stream_class].packet_context_field_class %>
   /* The stream class supports packets: the event must belong to one */
   bt_packet *_packet =
-      common_data->downstream_packets[<%= e.index_stream_class %>];
+      common_data->downstream_packets
+          ? common_data->downstream_packets[<%= e.index_stream_class %>]
+          : NULL;
+  if (!_packet) {
+    common_data->memory_error = true;
+    return;
+  }
   <% if !e.default_clock_class %>
   bt_message *_message = bt_message_event_create_with_packet(
       common_data->self_message_iterator, _event_class, _packet);
@@ -229,6 +286,11 @@ void btx_push_message_<%= e.name_sanitized %>(
   bt_message *_message = bt_message_event_create_with_default_clock_snapshot(
       common_data->self_message_iterator, _event_class, _stream, _timestamp);
   <% end %>
+
+  if (!_message) {
+    common_data->memory_error = true;
+    return;
+  }
 
   bt_event *_downstream_event = bt_message_event_borrow_event(_message);
 
