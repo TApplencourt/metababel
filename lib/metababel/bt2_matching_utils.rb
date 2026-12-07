@@ -43,47 +43,25 @@ module Babeltrace2Gen
       self_members = send(attr_sym)
       match_members = match_obj.send(attr_sym)
 
-      # For each match member, find the one model member it matches (if any)
-      matched = match_members.filter_map do |match_member|
-        matches = self_members.filter { |member| member.match?(match_member) }
-        # Check that one match_member only match zero or one member.
+      # Do the product of menbers to get the matching one
+      # We keep only the matching one.
+      args_matched = match_members.filter_map do |match_obj|
+        # Find all machings members
+        matches = self_members.filter { |member| member.match?(match_obj) }
+        # Check that one match_obj only match zero or one member.
         unless matches.length < 2
-          raise "Match expression '#{match_member.name}' must match only one member, '#{matches.length}' matched #{matches.map(&:name)}."
+          raise "Match expression '#{match_obj.name}' must match only one member, '#{matches.length}' matched #{matches.map(&:name)}."
         end
 
-        [match_member, matches.first] unless matches.empty?
+        # If not argument matched, then nil; otherwise, return the matched member.
+        matches.pop.bt_get_variable unless matches.empty?
       end
 
-      # We didn't match anything, or not all match members found a match
-      return false if matched.empty? || matched.length != match_members.length
+      # We didn't match anything, or not all match members found a match.
+      # Several match members may match the same member (see get_dispatch_type).
+      return false if args_matched.empty? || args_matched.length != match_members.length
 
-      warn_aliased_members(matched)
-      matched.map { |_, member| member.bt_get_variable }
-    end
-
-    private
-
-    # Several match members matching the same model member is valid: the callback
-    # receives that member's value once per match member. Warn, as it may be unintended.
-    def warn_aliased_members(matched)
-      matched.group_by { |_, member| member }.each do |member, pairs|
-        next if pairs.length < 2
-
-        *init, last = pairs.map { |match_member, _| "'#{match_member.name}'" }
-        warn "Warning: in #{match_location}, the #{pairs.length} match members #{init.join(', ')} and #{last} match " \
-             "the same member '#{member.name}': these #{pairs.length} callback arguments are aliases of the same value."
-      end
-    end
-
-    # Where the members are (event, stream or trace environment), for messages
-    def match_location
-      node = self
-      node = node.parent until node.nil? || node.is_a?(BTEventClass) || node.is_a?(BTStreamClass)
-      case node
-      when BTEventClass then "event '#{node.name}'"
-      when BTStreamClass then "stream '#{node.name}'"
-      else 'the trace environment'
-      end
+      args_matched
     end
   end
 end

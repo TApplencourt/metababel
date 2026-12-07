@@ -224,7 +224,16 @@ def get_dispatch_type(em, default_clock_class, context)
 
   matched_dispatchers, signatures = dispatchers.filter_map do |dispatcher|
     extracted_args = dispatcher.event.match?(em)
-    [dispatcher, extracted_args] if extracted_args
+    next unless extracted_args
+
+    # Several match members matching the same member is valid, but may be unintended
+    extracted_args.tally.each do |arg, n|
+      next if n < 2
+
+      warn "Warning: matching callback '#{em.set_id}', event '#{dispatcher.name}': " \
+           "#{n} arguments alias the same member '#{arg.name}'."
+    end
+    [dispatcher, extracted_args]
   end.transpose
 
   if !matched_dispatchers || matched_dispatchers.empty?

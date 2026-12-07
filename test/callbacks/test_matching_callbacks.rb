@@ -380,7 +380,7 @@ class TestMatchingMembersAliasSameMember < Test::Unit::TestCase
       )
       assert(status.success?, stderr_str)
       assert_equal(<<~TEXT, stderr_str)
-        Warning: in event 'event', the 2 match members '^dummy' and '_1$' match the same member 'dummy_1': these 2 callback arguments are aliases of the same value.
+        Warning: matching callback 'usr_event', event 'event': 2 arguments alias the same member 'dummy_1'.
       TEXT
     end
   end
