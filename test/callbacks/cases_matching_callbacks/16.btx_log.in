@@ -1,0 +1,2 @@
+event: { dummy_1 = 1 }
+event_2: { dummy_2 = 2, other_1 = 3 }
