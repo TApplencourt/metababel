@@ -14,6 +14,13 @@ PROBE_LINK = $(CC) $(CPPFLAGS) $(CFLAGS) -shared $(METABABEL_ROOT)/test/plugin_l
 NO_FIXUP_CHAINS := $(shell $(PROBE_LINK) >/dev/null 2>&1 || { $(PROBE_LINK) -Wl,-no_fixup_chains >/dev/null 2>&1 && echo -Wl,-no_fixup_chains; })
 LDFLAGS += $(NO_FIXUP_CHAINS)
 
+# Allocation-failure injection (test/test_alloc_failures.rb): compile the generated
+# files, not the user callbacks, with test/alloc_failure.h
+ifdef BTX_ALLOC_FAILURES
+$(SRC)/btx_main.o $(patsubst %.c,%.o,$(wildcard $(SRC)/metababel/*.c)): \
+  CPPFLAGS += -include $(METABABEL_ROOT)/test/alloc_failure.h
+endif
+
 CFILES   = $(wildcard $(SRC)/*.c) $(wildcard $(SRC)/metababel/*.c)
 CPPFILES = $(wildcard $(SRC)/*.cpp)
 OBJFILES = $(CPPFILES:.cpp=.o) $(CFILES:.c=.o)

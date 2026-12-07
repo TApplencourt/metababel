@@ -50,7 +50,7 @@ module Babeltrace2Gen
       pr "if (#{val} != NULL) {"
       pr "  if (#{bt_type_is}(#{val}) != BT_TRUE) {"
       pr "    fprintf(stderr,\"Bad value for command line argument '%s' the value must be '%s'. \\n\",\"#{@name}\",\"#{bt_type}\");"
-      pr '    exit(1);'
+      pr '    return false;'
       pr '  }'
       pr "  #{name} = #{cast_func}bt_value_#{bt_type}_get(#{val});"
       pr '} else {'

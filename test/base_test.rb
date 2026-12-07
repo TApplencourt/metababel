@@ -57,7 +57,9 @@ end
 def get_component_compilation_command(component)
   uuid = %w[type plugin_name name].filter_map { |k| component[:"btx_component_#{k}"] }.join('_')
   uuid_so = "#{component[:btx_component_path]}/#{uuid}.so"
-  "make -f ./test/Makefile BTX_SO_UUID=#{uuid_so} BTX_SRC=#{component[:btx_component_path]}"
+  # btx_alloc_failures: compile the generated files with test/alloc_failure.h (test_alloc_failures.rb)
+  alloc_failures = component[:btx_alloc_failures] ? ' BTX_ALLOC_FAILURES=1' : ''
+  "make -f ./test/Makefile BTX_SO_UUID=#{uuid_so} BTX_SRC=#{component[:btx_component_path]}#{alloc_failures}"
 end
 
 def _get_plugin_path(components)
@@ -148,9 +150,10 @@ module GenericTest
     true
   end
 
-  def test_run
+  # Generate and compile the components; returns the ones to run in the graph
+  def build_components
     # Provide components default values
-    sanitized_components = btx_components.map { |c| get_component_with_default_values(c) }.filter do |c|
+    btx_components.map { |c| get_component_with_default_values(c) }.filter do |c|
       next true unless c[:btx_compile]
 
       # Validate files
@@ -171,9 +174,15 @@ module GenericTest
       run_and_continue(get_component_compilation_command(c), c,
                        :btx_compilation_should_fail)
     end
+  end
+
+  def test_run
+    sanitized_components = build_components
     return if sanitized_components.empty?
 
     # Run the Graph
+    return assert_graph_error(sanitized_components) if btx_graph_error
+
     stdout_str = run_command(get_graph_execution_command(sanitized_components, btx_connect))
 
     expected_output = File.read(btx_output_validation) if btx_output_validation
@@ -201,6 +210,18 @@ module GenericTest
     assert_equal(expected_output, stdout_str_readctf, 'CTF round trip') if expected_output
   end
 
+  # The graph must fail, with babeltrace2 reporting btx_graph_error (not, e.g., a component
+  # killing the process), and, under valgrind, without memory errors on the way out
+  def assert_graph_error(components)
+    cmd = get_graph_execution_command(components, btx_connect)
+    _, stderr_str, status = Open3.capture3(cmd)
+    refute(status.success?, "cmd:#{cmd} should fail")
+    assert_include(stderr_str, btx_graph_error, "cmd:#{cmd}")
+    return unless ENV['METABABEL_VALGRIND']
+
+    assert_not_match(/^==\d+==/, stderr_str, "cmd:#{cmd}: valgrind errors")
+  end
+
   def ctf_roundtrip_works?(components, expected_output)
     _, _, status = Open3.capture3(get_graph_execution_command(components, btx_connect, write_ctf: true))
     return false unless status.success?
@@ -212,7 +233,9 @@ end
 
 module VariableAccessor
   # btx_ctf_roundtrip_bug: CtfRoundtripBug (see below) breaking this test's CTF round trip
-  attr_reader :btx_components, :btx_output_validation, :btx_connect, :btx_ctf_roundtrip_bug
+  # btx_graph_error: the graph must fail with this babeltrace2 error message
+  attr_reader :btx_components, :btx_output_validation, :btx_connect, :btx_ctf_roundtrip_bug,
+              :btx_graph_error
 
   def shutdown
     # Sanitize provide default attributes such as btx_component_path if not provided by the user.
@@ -237,6 +260,10 @@ module VariableClassAccessor
 
   def btx_ctf_roundtrip_bug
     self.class.btx_ctf_roundtrip_bug
+  end
+
+  def btx_graph_error
+    self.class.btx_graph_error
   end
 end
 

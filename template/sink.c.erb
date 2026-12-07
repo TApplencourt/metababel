@@ -31,7 +31,7 @@ sink_consume(bt_self_component_sink *self_component_sink) {
   switch (next_status) {
   case BT_MESSAGE_ITERATOR_NEXT_STATUS_END:
     /* End of iteration: put the message iterator's reference */
-    bt_message_iterator_put_ref(common_data->message_iterator);
+    BT_MESSAGE_ITERATOR_PUT_REF_AND_RESET(common_data->message_iterator);
     status = BT_COMPONENT_CLASS_SINK_CONSUME_METHOD_STATUS_END;
     goto end;
   case BT_MESSAGE_ITERATOR_NEXT_STATUS_AGAIN:
@@ -68,8 +68,12 @@ static bt_component_class_initialize_method_status
 sink_initialize(bt_self_component_sink *self_component_sink,
                 bt_self_component_sink_configuration *configuration,
                 const bt_value *params, void *initialize_method_data) {
+  bt_component_class_initialize_method_status status;
+
   /* Allocate a private data structure */
   common_data_t *common_data = btx_internal_common_data_create(params);
+  if (!common_data)
+    return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(
@@ -84,15 +88,26 @@ sink_initialize(bt_self_component_sink *self_component_sink,
    * component, this sink component can create a message iterator
    * to consume messages.
    */
-  bt_self_component_sink_add_input_port(self_component_sink, "in", NULL, NULL);
+  status = btx_internal_initialize_status_from_add_port(
+      bt_self_component_sink_add_input_port(self_component_sink, "in", NULL,
+                                            NULL));
+  if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
+    goto error;
 
-  btx_internal_common_data_init_usr(common_data);
+  status = btx_internal_common_data_init_usr(common_data);
+  if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
+    goto error;
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
+
+error:
+  /* The finalization method isn't called when the initialization fails */
+  btx_internal_common_data_destroy(common_data);
+  return status;
 }
 
 static void sink_finalize(bt_self_component_sink *self_component_sink) {
-  btx_internal_common_data_destroy((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_finalize((common_data_t *)bt_self_component_get_data(
       bt_self_component_sink_as_self_component(self_component_sink)));
 }
 
@@ -113,10 +128,15 @@ sink_graph_is_configured(bt_self_component_sink *self_component_sink) {
       bt_self_component_sink_borrow_input_port_by_index(self_component_sink, 0);
 
   /* Create the upstream message iterator */
-  bt_message_iterator_create_from_sink_component(
-      self_component_sink, in_port, &common_data->message_iterator);
-
-  return BT_COMPONENT_CLASS_SINK_GRAPH_IS_CONFIGURED_METHOD_STATUS_OK;
+  switch (bt_message_iterator_create_from_sink_component(
+      self_component_sink, in_port, &common_data->message_iterator)) {
+  case BT_MESSAGE_ITERATOR_CREATE_FROM_SINK_COMPONENT_STATUS_OK:
+    return BT_COMPONENT_CLASS_SINK_GRAPH_IS_CONFIGURED_METHOD_STATUS_OK;
+  case BT_MESSAGE_ITERATOR_CREATE_FROM_SINK_COMPONENT_STATUS_MEMORY_ERROR:
+    return BT_COMPONENT_CLASS_SINK_GRAPH_IS_CONFIGURED_METHOD_STATUS_MEMORY_ERROR;
+  default:
+    return BT_COMPONENT_CLASS_SINK_GRAPH_IS_CONFIGURED_METHOD_STATUS_ERROR;
+  }
 }
 
 /* Mandatory */
