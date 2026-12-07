@@ -2,9 +2,11 @@
 
 CFLAGS="$(pkg-config --cflags babeltrace2) -fpic -shared -Werror"
 LDLIBS="$(pkg-config --libs babeltrace2)"
-# babeltrace2's plugin descriptors are packed structs holding pointers, which
-# Apple's linker refuses with chained fixups ("ld: pointer not aligned")
-if [ "$(uname -s)" = Darwin ]; then
+# babeltrace2's plugin descriptors are packed structs holding pointers, which Apple's
+# linker refuses with chained fixups ("ld: pointer not aligned"). Link a minimal plugin
+# to detect it, and disable chained fixups only when that is what makes the link work.
+probe_link() { gcc ../test/plugin_link_probe.c ${CFLAGS} "$@" ${LDLIBS} -o /dev/null 2>/dev/null; }
+if ! probe_link && probe_link -Wl,-no_fixup_chains; then
   CFLAGS="${CFLAGS} -Wl,-no_fixup_chains"
 fi
 

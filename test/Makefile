@@ -7,11 +7,12 @@ CXXFLAGS += -fpic -Wall -Werror
 LDFLAGS += -shared
 LDLIBS = $(shell pkg-config --libs babeltrace2)
 
-# babeltrace2's plugin descriptors are packed structs holding pointers, which
-# Apple's linker refuses with chained fixups ("ld: pointer not aligned")
-ifeq ($(shell uname -s),Darwin)
-LDFLAGS += -Wl,-no_fixup_chains
-endif
+# babeltrace2's plugin descriptors are packed structs holding pointers, which Apple's
+# linker refuses with chained fixups ("ld: pointer not aligned"). Link a minimal plugin
+# to detect it, and disable chained fixups only when that is what makes the link work.
+PROBE_LINK = $(CC) $(CPPFLAGS) $(CFLAGS) -shared $(METABABEL_ROOT)/test/plugin_link_probe.c $(LDLIBS) -o /dev/null
+NO_FIXUP_CHAINS := $(shell $(PROBE_LINK) >/dev/null 2>&1 || { $(PROBE_LINK) -Wl,-no_fixup_chains >/dev/null 2>&1 && echo -Wl,-no_fixup_chains; })
+LDFLAGS += $(NO_FIXUP_CHAINS)
 
 CFILES   = $(wildcard $(SRC)/*.c) $(wildcard $(SRC)/metababel/*.c)
 CPPFILES = $(wildcard $(SRC)/*.cpp)
