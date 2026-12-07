@@ -23,13 +23,6 @@ module Babeltrace2Gen
       yield
       @@output
     end
-
-    # Maybe not the best place
-    def name_sanitized
-      raise unless @name
-
-      @name.gsub(/[^0-9A-Za-z-]/, '_')
-    end
   end
 
   def self.context(**args, &block)

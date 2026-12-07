@@ -8,7 +8,6 @@ require 'fileutils'
 require 'set'
 require 'ostruct'
 require 'abbrev'
-require 'pathname'
 
 class Array
   def join_with_prefix(sep)
@@ -451,7 +450,6 @@ class ContextBuilder
     d.update(options) if list_symbols.include?('options')
     d.update(params) if list_symbols.include?('params')
     d.update(callback_types) if list_symbols.include?('callback_types')
-    d.update(static_callback_types) if list_symbols.include?('static_callback_types')
     d.update(downstream) if list_symbols.include?('downstream')
     d.update(upstream) if list_symbols.include?('upstream')
     d
