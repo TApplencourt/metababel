@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'base_test'
 
 # Round-trip a variable-length BLOB byte buffer: source pushes a known buffer,

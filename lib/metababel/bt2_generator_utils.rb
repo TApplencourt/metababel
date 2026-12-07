@@ -1,8 +1,10 @@
+# frozen_string_literal: true
+
 module Babeltrace2Gen
   module BTPrinter
-    @@output = ''
+    @@output = +''
     @@indent = 0
-    INDENT_INCREMENT = '  '.freeze
+    INDENT_INCREMENT = '  '
 
     def pr(str)
       @@output << (INDENT_INCREMENT * @@indent) << str << "\n"
@@ -17,7 +19,7 @@ module Babeltrace2Gen
       pr '}'
     end
 
-    def self.context(output: '', indent: 0)
+    def self.context(output: +'', indent: 0)
       @@output = output
       @@indent = indent
       yield
