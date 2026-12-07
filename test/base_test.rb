@@ -57,7 +57,9 @@ end
 def get_component_compilation_command(component)
   uuid = %w[type plugin_name name].filter_map { |k| component[:"btx_component_#{k}"] }.join('_')
   uuid_so = "#{component[:btx_component_path]}/#{uuid}.so"
-  "make -f ./test/Makefile BTX_SO_UUID=#{uuid_so} BTX_SRC=#{component[:btx_component_path]}"
+  # btx_alloc_failures: compile the generated files with test/alloc_failure.h (test_alloc_failures.rb)
+  alloc_failures = component[:btx_alloc_failures] ? ' BTX_ALLOC_FAILURES=1' : ''
+  "make -f ./test/Makefile BTX_SO_UUID=#{uuid_so} BTX_SRC=#{component[:btx_component_path]}#{alloc_failures}"
 end
 
 def _get_plugin_path(components)
@@ -148,9 +150,10 @@ module GenericTest
     true
   end
 
-  def test_run
+  # Generate and compile the components; returns the ones to run in the graph
+  def build_components
     # Provide components default values
-    sanitized_components = btx_components.map { |c| get_component_with_default_values(c) }.filter do |c|
+    btx_components.map { |c| get_component_with_default_values(c) }.filter do |c|
       next true unless c[:btx_compile]
 
       # Validate files
@@ -171,6 +174,10 @@ module GenericTest
       run_and_continue(get_component_compilation_command(c), c,
                        :btx_compilation_should_fail)
     end
+  end
+
+  def test_run
+    sanitized_components = build_components
     return if sanitized_components.empty?
 
     # Run the Graph
