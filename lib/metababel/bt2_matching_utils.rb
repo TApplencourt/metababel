@@ -57,18 +57,11 @@ module Babeltrace2Gen
         matches.pop.bt_get_variable unless matches.empty?
       end
 
-      # We didn't match anything
-      if args_matched.empty? || args_matched.uniq.length != match_members.length
-        false
-      # Same arguments in the model have been matched twice
-      elsif args_matched.uniq.length != args_matched.length
-        raise "Members '#{args_matched.uniq.map(&:name)}' matched multiple times in '#{match_members.map(&:name)}'. "
-      # Not all match mernbers found a matchings
-      elsif args_matched.uniq.length != match_members.length
-        false
-      else
-        args_matched
-      end
+      # We didn't match anything, or not all match members found a match.
+      # Several match members may match the same member (see get_dispatch_type).
+      return false if args_matched.empty? || args_matched.length != match_members.length
+
+      args_matched
     end
   end
 end

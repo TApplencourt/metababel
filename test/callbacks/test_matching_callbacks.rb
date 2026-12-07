@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'base_test'
+require 'tmpdir'
 
 class TestMatchingConflictingSignatures < Test::Unit::TestCase
   include GenericTest
@@ -344,5 +345,43 @@ class TestMatchEventsSameSignatureDifferentParamName < Test::Unit::TestCase
         btx_file_usr_callbacks: './test/callbacks/cases_matching_callbacks/15.callbacks.c',
       },
     ]
+  end
+end
+
+class TestMatchingMembersAliasSameMember < Test::Unit::TestCase
+  # Two match members (^dummy, _1$) matching the same member (dummy_1) in one of the matched
+  # events: the event is matched, the callback gets dummy_1 twice, and metababel warns.
+  include GenericTest
+  extend VariableAccessor
+  include VariableClassAccessor
+
+  def self.startup
+    @btx_components = [
+      {
+        btx_component_type: 'SOURCE',
+        btx_component_downstream_model: './test/callbacks/cases_matching_callbacks/16.btx_model.yaml',
+        btx_log_path: './test/callbacks/cases_matching_callbacks/16.btx_log.in',
+      },
+      {
+        btx_component_type: 'SINK',
+        btx_component_upstream_model: './test/callbacks/cases_matching_callbacks/16.btx_model.yaml',
+        btx_component_callbacks: './test/callbacks/cases_matching_callbacks/16.btx_callbacks.yaml',
+        btx_file_usr_callbacks: './test/callbacks/cases_matching_callbacks/16.callbacks.c',
+      },
+    ]
+  end
+
+  def test_aliasing_warning
+    Dir.mktmpdir do |dir|
+      _, stderr_str, status = Open3.capture3(
+        'ruby', '-I', './lib', './bin/metababel', '-t', 'SINK',
+        '-u', './test/callbacks/cases_matching_callbacks/16.btx_model.yaml',
+        '-m', './test/callbacks/cases_matching_callbacks/16.btx_callbacks.yaml', '-o', dir
+      )
+      assert(status.success?, stderr_str)
+      assert_equal(<<~TEXT, stderr_str)
+        Warning: matching callback 'usr_event', event 'event': 2 arguments alias the same member 'dummy_1'.
+      TEXT
+    end
   end
 end
