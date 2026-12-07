@@ -1,0 +1,10 @@
+:stream_classes:
+- :name: ^sc$
+  :event_classes:
+  - :set_id: usr_event
+    :name: ^event
+    :payload_field_class:
+      :type: structure
+      :members:
+      - :name: ^dummy
+      - :name: _1$

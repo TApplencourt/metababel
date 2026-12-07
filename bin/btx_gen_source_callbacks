@@ -59,7 +59,7 @@ def parse_event(line)
     h[:hostname] = head
     head, tail = tail.split(nil, 2)
   end
-  h[:name] = head.chop.gsub(/[^0-9A-Za-z-]/, '_')
+  h[:name] = head.chop.gsub(/[^0-9A-Za-z_]/, '_')
   # Handle the fields
   h[:field_values] += tail.scan(REGEXT_PRETTY).flatten
   h

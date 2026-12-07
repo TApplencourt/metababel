@@ -7,8 +7,6 @@ require 'erb'
 require 'metababel'
 require 'fileutils'
 require 'set'
-require 'ostruct'
-require 'abbrev'
 
 class Array
   def join_with_prefix(sep)
@@ -46,7 +44,7 @@ class Babeltrace2Gen::BTTraceClass
 end
 
 def sanitize(str)
-  str.gsub(/[^0-9A-Za-z-]/, '_')
+  str.gsub(/[^0-9A-Za-z_]/, '_')
 end
 
 class BaseDispatch
@@ -175,10 +173,11 @@ def parse_argv
   parser.on('-t', '--component-type TYPE',
             '[Mandatory] Node within a trace processing graph [one of: SINK, SOURCE, FILTER].') do |p|
     l = %w[SOURCE FILTER SINK]
-    h = Abbrev.abbrev(l)
-    raise "Invalid component type, should be #{l} (case insensitive)" unless h.include?(p.upcase)
+    # Any unambiguous prefix
+    matches = l.select { |t| t.start_with?(p.upcase) }
+    raise "Invalid component type, should be #{l} (case insensitive)" unless matches.size == 1
 
-    h[p.upcase]
+    matches.first
   end
 
   parser.on('-u', '--upstreams PATHS', Array, '[Mandatory] Path to the bt2 YAML files for the upstream model.')
@@ -207,9 +206,16 @@ def parse_argv
   options
 end
 
+# An object answering each set_id with its dispatchers, to evaluate domain expressions (e.g. 'all - set_1')
+def domain_scope(context)
+  scope = Object.new
+  context.each { |set_id, dispatchers| scope.define_singleton_method(set_id) { dispatchers } }
+  scope
+end
+
 def get_dispatch_type(em, default_clock_class, context)
   begin
-    dispatchers = em.domain ? OpenStruct.new(context).instance_eval(em.domain) : context['all']
+    dispatchers = em.domain ? domain_scope(context).instance_eval(em.domain) : context['all']
   rescue StandardError
     raise "Please ensure the domain '#{em.domain}' uses valid ruby expressions and all set_id have been previously defined. Current defined set_ids: #{context.keys}."
   end
@@ -218,7 +224,16 @@ def get_dispatch_type(em, default_clock_class, context)
 
   matched_dispatchers, signatures = dispatchers.filter_map do |dispatcher|
     extracted_args = dispatcher.event.match?(em)
-    [dispatcher, extracted_args] if extracted_args
+    next unless extracted_args
+
+    # Several match members matching the same member is valid, but may be unintended
+    extracted_args.tally.each do |arg, n|
+      next if n < 2
+
+      warn "Warning: matching callback '#{em.set_id}', event '#{dispatcher.name}': " \
+           "#{n} arguments alias the same member '#{arg.name}'."
+    end
+    [dispatcher, extracted_args]
   end.transpose
 
   if !matched_dispatchers || matched_dispatchers.empty?
