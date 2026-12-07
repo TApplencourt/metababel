@@ -64,15 +64,23 @@ void btx_downstream_push_message(
   _btx_push_message(message_iterator_private_data, message);
 }
 
-// Register callbacks
-bt_trace_class *
+void btx_downstream_message_iterator_finalize(
+    btx_message_iterator_t *message_iterator_private_data) {
+  struct el *elt, *tmp;
+  DL_FOREACH_SAFE(message_iterator_private_data->pool, elt, tmp) {
+    DL_DELETE(message_iterator_private_data->pool, elt);
+    free(elt);
+  }
+}
+
+static bt_trace_class *
 btx_downstream_trace_class_create_rec(bt_self_component *_self_component) {
   bt_trace_class *_trace_class;
   <%= body_declarator_classes %>
   return _trace_class;
 }
 
-bt_trace *btx_downstream_trace_create_rec(bt_trace_class *trace_class) {
+static bt_trace *btx_downstream_trace_create_rec(bt_trace_class *trace_class) {
   bt_trace *trace = bt_trace_create(trace_class);
   <% stream_classes.each_with_index do |_,i| %>
   {
@@ -86,7 +94,7 @@ bt_trace *btx_downstream_trace_create_rec(bt_trace_class *trace_class) {
 
 // Workaround of a bug where gepping trace alive (and not the stream) provoke
 // some segfault
-void btx_streams_get_ref(bt_trace *trace) {
+static void btx_streams_get_ref(bt_trace *trace) {
   <% stream_classes.each_with_index do |_,i| %>
   {
     bt_stream *stream = bt_trace_borrow_stream_by_index(trace, <%= i %>);
@@ -95,13 +103,28 @@ void btx_streams_get_ref(bt_trace *trace) {
   <% end %>
 }
 
-void btx_streams_put_ref(bt_trace *trace) {
+static void btx_streams_put_ref(bt_trace *trace) {
   <% stream_classes.each_with_index do |_,i| %>
   {
     bt_stream *stream = bt_trace_borrow_stream_by_index(trace, <%= i %>);
     bt_stream_put_ref(stream);
   }
   <% end %>
+}
+
+void btx_downstream_trace_create(common_data_t *common_data,
+                                 bt_self_component *self_component) {
+  bt_trace_class *trace_class =
+      btx_downstream_trace_class_create_rec(self_component);
+  common_data->downstream_trace = btx_downstream_trace_create_rec(trace_class);
+  btx_streams_get_ref(common_data->downstream_trace); // ??
+  bt_trace_class_put_ref(trace_class);
+}
+
+void btx_downstream_trace_destroy(common_data_t *common_data) {
+  btx_streams_put_ref(common_data->downstream_trace); // ??
+  /* We allocate it, we need to put ref */
+  bt_trace_put_ref(common_data->downstream_trace);
 }
 
 void btx_push_messages_stream_beginning(
