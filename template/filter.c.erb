@@ -41,8 +41,8 @@ filter_message_iterator_next_finalizing(
      BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_OK, and we will be recalled
      latter by BT
    */
-  btx_downstream_move_messages(message_iterator_private_data, messages,
-                               capacity, count);
+  btx_internal_downstream_move_messages(message_iterator_private_data, messages,
+                                        capacity, count);
   return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_OK;
 }
 
@@ -67,8 +67,8 @@ filter_message_iterator_next_processing_sending(
     return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_ERROR;
   }
 
-  btx_downstream_move_messages(message_iterator_private_data, messages,
-                               capacity, count);
+  btx_internal_downstream_move_messages(message_iterator_private_data, messages,
+                                        capacity, count);
 
   /* No more messages to send; we can transition back to reading
      If not, this function will be called again
@@ -103,32 +103,20 @@ static inline void filter_message_iterator_next_call_dispatchers(
     const bt_message *upstream_message,
     btx_message_iterator_t *message_iterator_private_data) {
 
-  common_data_t *common_data = message_iterator_private_data->common_data;
-  /* Borrow the event message's event and its class */
-  const bt_event *event = bt_message_event_borrow_event_const(upstream_message);
-  const bt_event_class *event_class = bt_event_borrow_class_const(event);
-
-  /* Event dispatcher */
-  const char *class_name = bt_event_class_get_name(event_class);
-  name_to_dispatcher_t *s = NULL;
-  /* Event class names are optional */
-  if (class_name)
-    HASH_FIND_STR(common_data->name_to_dispatcher, class_name, s);
-  if (s) {
-    (*((dispatcher_t(*))(s->dispatcher)))(s->callbacks, common_data,
-                                          upstream_message);
+  if (btx_internal_upstream_dispatch_message(
+          message_iterator_private_data->common_data, upstream_message)) {
     /* Drop message */
     bt_message_put_ref(upstream_message);
   } else {
     /* Push upstream message to downstream */
     <% if options[:drop] %>
-      /* Drop message. Including PACKET_{BEGIN,END} messages.
-       * It's ok as ALL message will be drop, so we will never get
-       * any EVENT without BEGIN */
-      bt_message_put_ref(upstream_message);
+    /* Drop message. Including PACKET_{BEGIN,END} messages.
+     * It's ok as ALL message will be drop, so we will never get
+     * any EVENT without BEGIN */
+    bt_message_put_ref(upstream_message);
     <% else %>
-      btx_downstream_push_message(message_iterator_private_data,
-                                  upstream_message);
+    btx_internal_downstream_push_message(message_iterator_private_data,
+                                         upstream_message);
     <% end %>
   }
 }
@@ -139,13 +127,13 @@ filter_message_iterator_next_processing_reading_to_finalizing(
     btx_message_iterator_t *message_iterator_private_data) {
 
   /* Call Finalize user callback */
-  btx_call_callbacks_finalize_processing(
+  btx_internal_call_callbacks_finalize_processing(
       message_iterator_private_data->common_data,
       message_iterator_private_data->common_data->usr_data);
 
   /* End of Stream */
-  btx_push_messages_stream_end(self_message_iterator,
-                               message_iterator_private_data);
+  btx_internal_push_messages_stream_end(self_message_iterator,
+                                        message_iterator_private_data);
 
   /* Transition to switch */
   message_iterator_private_data->state = BTX_FILTER_STATE_FINALIZING;
@@ -164,8 +152,8 @@ static inline void filter_message_iterator_next_processing_reading_callbacks(
     const bt_message *upstream_message = upstream_messages[upstream_i];
     /* Forward all non-event-messages downstream */
     if (bt_message_get_type(upstream_message) != BT_MESSAGE_TYPE_EVENT) {
-      btx_downstream_push_message(message_iterator_private_data,
-                                  upstream_message);
+      btx_internal_downstream_push_message(message_iterator_private_data,
+                                           upstream_message);
     } else {
       filter_message_iterator_next_call_dispatchers(
           upstream_message, message_iterator_private_data);
@@ -275,11 +263,11 @@ filter_message_iterator_next_initializing(
           self_message_iterator);
 
   /* Beginning of Stream */
-  btx_push_messages_stream_beginning(self_message_iterator,
-                                     message_iterator_private_data);
+  btx_internal_push_messages_stream_beginning(self_message_iterator,
+                                              message_iterator_private_data);
 
   /* Call Initialize user callback */
-  btx_call_callbacks_initialize_processing(
+  btx_internal_call_callbacks_initialize_processing(
       message_iterator_private_data->common_data,
       message_iterator_private_data->common_data->usr_data);
 
@@ -350,12 +338,7 @@ filter_initialize(bt_self_component_filter *self_component_filter,
                   const bt_value *params, void *initialize_method_data) {
 
   /* Allocate a private data structure */
-  common_data_t *common_data =
-      (common_data_t *)calloc(1, sizeof(common_data_t));
-  common_data->static_callbacks =
-      (static_callbacks_t *)calloc(1, sizeof(static_callbacks_t));
-  common_data->btx_params = (btx_params_t *)calloc(1, sizeof(btx_params_t));
-  common_data->params = params;
+  common_data_t *common_data = btx_internal_common_data_create(params);
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(
@@ -394,27 +377,10 @@ filter_initialize(bt_self_component_filter *self_component_filter,
   /* Create message classes that will be used by the filter */
   bt_self_component *self_component =
       bt_self_component_filter_as_self_component(self_component_filter);
-  /* Create a `trace_class` and all the children's classes (stream and events)
-   */
-  bt_trace_class *trace_class =
-      btx_downstream_trace_class_create_rec(self_component);
-  /* Instantiate a `downstream_trace` of `trace_class` and all the children
-   * stream */
-  common_data->downstream_trace = btx_downstream_trace_create_rec(trace_class);
-  btx_streams_get_ref(common_data->downstream_trace); // ??
-  bt_trace_class_put_ref(trace_class);
+  /* Instantiate a `downstream_trace` and all the children stream */
+  btx_internal_downstream_trace_create(common_data, self_component);
 
-  /* Read parameters */
-  btx_populate_params(common_data);
-  bt_value_get_ref(common_data->params);
-
-  /* Register User Callbacks */
-  btx_register_usr_callbacks((void *)common_data);
-  /* Call initialize_processing*/
-  btx_call_callbacks_initialize_component(common_data, &common_data->usr_data);
-  /* Call read callbacks */
-  btx_call_callbacks_read_params(common_data, common_data->usr_data,
-                                 common_data->btx_params);
+  btx_internal_common_data_init_usr(common_data);
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
@@ -487,24 +453,8 @@ filter_message_iterator_initialize(
 }
 
 static void filter_finalize(bt_self_component_filter *self_component_filter) {
-  common_data_t *common_data = (common_data_t *)bt_self_component_get_data(
-      bt_self_component_filter_as_self_component(self_component_filter));
-
-  /* Finalize Component */
-  btx_call_callbacks_finalize_component(common_data, common_data->usr_data);
-
-  btx_streams_put_ref(common_data->downstream_trace); // ??
-  /* We allocate it, we need to put ref */
-  bt_trace_put_ref(common_data->downstream_trace);
-
-  /* Delete name_to_dispatchers */
-  btx_unregister_callbacks(common_data);
-
-  /* We allocate it, we need to free it */
-  free(common_data->btx_params);
-  free(common_data->static_callbacks);
-  bt_value_put_ref(common_data->params);
-  free(common_data);
+  btx_internal_common_data_destroy((common_data_t *)bt_self_component_get_data(
+      bt_self_component_filter_as_self_component(self_component_filter)));
 }
 
 static void filter_message_iterator_finalize(
@@ -514,30 +464,11 @@ static void filter_message_iterator_finalize(
       (btx_message_iterator_t *)bt_self_message_iterator_get_data(
           self_message_iterator);
 
-  {
-    struct el *elt, *tmp;
-    DL_FOREACH_SAFE(message_iterator_private_data->pool, elt, tmp) {
-      DL_DELETE(message_iterator_private_data->pool, elt);
-      free(elt);
-    }
-  }
+  btx_internal_downstream_message_iterator_finalize(
+      message_iterator_private_data);
   assert(!message_iterator_private_data->head_mi);
   /* Free the allocated structure */
   free(message_iterator_private_data);
-}
-
-/* Advertise support for MIP version 1, required for CTF2 features such as
- * BLOB fields. Without this method a component defaults to MIP 0 only. */
-static bt_component_class_get_supported_mip_versions_method_status
-filter_get_supported_mip_versions(
-    bt_self_component_class_filter *self_component_class,
-    const bt_value *params, void *initialize_method_data,
-    bt_logging_level logging_level,
-    bt_integer_range_set_unsigned *supported_versions) {
-  if (bt_integer_range_set_unsigned_add_range(supported_versions, 1, 1) !=
-      BT_INTEGER_RANGE_SET_ADD_RANGE_STATUS_OK)
-    return BT_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD_STATUS_MEMORY_ERROR;
-  return BT_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD_STATUS_OK;
 }
 
 /* Mandatory */
@@ -548,7 +479,7 @@ BT_PLUGIN_FILTER_COMPONENT_CLASS(<%= options[:'component-name'] %>,
                                  filter_message_iterator_next);
 
 BT_PLUGIN_FILTER_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD(
-    <%= options[:'component-name'] %>, filter_get_supported_mip_versions);
+    <%= options[:'component-name'] %>, btx_internal_get_supported_mip_versions);
 BT_PLUGIN_FILTER_COMPONENT_CLASS_INITIALIZE_METHOD(
     <%= options[:'component-name'] %>, filter_initialize);
 BT_PLUGIN_FILTER_COMPONENT_CLASS_FINALIZE_METHOD(
