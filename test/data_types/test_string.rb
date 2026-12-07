@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require_relative '../base_test'
 
 class StringTest < Test::Unit::TestCase
