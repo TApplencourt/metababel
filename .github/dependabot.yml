@@ -1,0 +1,12 @@
+# Opens PRs when an action pinned in .github/workflows has a new release
+# (updating both the commit SHA and the version comment).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # One PR for all the actions
+      actions:
+        patterns: ['*']

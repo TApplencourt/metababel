@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require_relative 'bt2_generator_utils'
 require_relative 'bt2_matching_utils'
 
@@ -11,8 +13,7 @@ module HashRefinements
 end
 
 module Babeltrace2Gen
-  class GeneratedArg < Struct.new(:type, :name)
-  end
+  GeneratedArg = Struct.new(:type, :name)
 
   module BTFromH
     def from_h(parent, model)
@@ -100,7 +101,7 @@ module Babeltrace2Gen
     include BTMatch
     extend BTFromH
 
-    BT_MATCH_ATTRS = [:environment]
+    BT_MATCH_ATTRS = [:environment].freeze
 
     attr_reader :stream_classes, :environment, :assigns_automatic_stream_class_id, :match
 
@@ -145,10 +146,10 @@ module Babeltrace2Gen
     extend BTFromH
 
     BT_MATCH_ATTRS = %i[parent name packet_context_field_class event_common_context_field_class
-                        default_clock_class]
+                        default_clock_class].freeze
 
     attr_reader :packet_context_field_class, :event_common_context_field_class, :event_classes, :default_clock_class,
-                :id, :name, :get_getter
+                :id, :name
 
     def initialize(parent:, name: nil, packet_context_field_class: nil, event_common_context_field_class: nil,
                    event_classes: [], id: nil, assigns_automatic_event_class_id: nil, assigns_automatic_stream_id: nil,
@@ -243,21 +244,6 @@ module Babeltrace2Gen
 
       pr "bt_stream_class_put_ref(#{variable});"
     end
-
-    # The getters code generated from event_common_context_field_class does not include
-    # the event variable name used by the getters. As we do not know the variable
-    # name that should be generated, we can not put it directly in the template,
-    # since, if the code generation generates another name we must update the
-    # template in addition.
-    def get_getter(event:, arg_variables:)
-      return unless event_common_context_field_class
-
-      field = "#{event}_cc_f"
-      scope do
-        pr "const bt_field *#{field} = bt_event_borrow_common_context_field_const(#{event});"
-        event_common_context_field_class.get_getter(variable: field, arg_variables: arg_variables)
-      end
-    end
   end
 
   class BTEventClass
@@ -266,7 +252,7 @@ module Babeltrace2Gen
     include BTMatch
     extend BTFromH
 
-    BT_MATCH_ATTRS = %i[parent name specific_context_field_class payload_field_class]
+    BT_MATCH_ATTRS = %i[parent name specific_context_field_class payload_field_class].freeze
 
     attr_reader :name, :specific_context_field_class, :payload_field_class, :set_id, :domain, :register
 
@@ -390,7 +376,7 @@ module Babeltrace2Gen
 
     using HashRefinements
 
-    BT_MATCH_ATTRS = %i[type cast_type cast_type_is_struct]
+    BT_MATCH_ATTRS = %i[type cast_type cast_type_is_struct].freeze
 
     attr_accessor :cast_type_is_struct, :cast_type, :type
 
@@ -580,7 +566,6 @@ module Babeltrace2Gen
   module BTFieldClass::Enumeration
     class BTFieldClass::Enumeration::Mapping
       extend BTFromH
-      include BTUtils
       include BTPrinter
 
       def initialize(parent:, label:, integer_range_set:)
@@ -647,7 +632,6 @@ module Babeltrace2Gen
 
   class BTFieldClass::String < BTFieldClass
     extend BTFromH
-    include BTUtils
 
     @bt_type = 'const char*'
     @bt_func = 'bt_field_string_%s_value'
@@ -771,11 +755,10 @@ module Babeltrace2Gen
           end
           pr "#{variable} = bt_field_class_array_dynamic_with_length_field_location_create(#{trace_class}, #{element_field_class_variable}, #{loc});"
           pr "bt_field_location_put_ref(#{loc});"
-          pr "bt_field_class_put_ref(#{element_field_class_variable});"
         else
           pr "#{variable} = bt_field_class_array_dynamic_without_length_field_location_create(#{trace_class}, #{element_field_class_variable});"
-          pr "bt_field_class_put_ref(#{element_field_class_variable});"
         end
+        pr "bt_field_class_put_ref(#{element_field_class_variable});"
       end
     end
 
@@ -897,7 +880,7 @@ module Babeltrace2Gen
     include BTMatch
     include BTLocator
 
-    BT_MATCH_ATTRS = %i[name field_class]
+    BT_MATCH_ATTRS = %i[name field_class].freeze
 
     attr_reader :parent, :name, :field_class
 
@@ -922,7 +905,7 @@ module Babeltrace2Gen
 
     attr_reader :members
 
-    BT_MATCH_ATTRS = [:members]
+    BT_MATCH_ATTRS = [:members].freeze
 
     def initialize(parent:, members: [])
       @parent = parent
@@ -983,7 +966,6 @@ module Babeltrace2Gen
       @field_class = BTFieldClass.from_h(self, field_class)
     end
   end
-  BTFieldClassOption = BTFieldClass::Option
 
   class BTFieldClass::Option::WithoutSelectorField < BTFieldClass::Option
     extend BTFromH
@@ -1090,7 +1072,7 @@ module Babeltrace2Gen
 
     attr_reader :parent, :entries
 
-    BT_MATCH_ATTRS = [:entries]
+    BT_MATCH_ATTRS = [:entries].freeze
 
     def initialize(parent:, entries: [])
       @parent = parent
@@ -1112,7 +1094,7 @@ module Babeltrace2Gen
 
     using HashRefinements
 
-    BT_MATCH_ATTRS = %i[name type]
+    BT_MATCH_ATTRS = %i[name type].freeze
 
     attr_accessor :name, :type
 

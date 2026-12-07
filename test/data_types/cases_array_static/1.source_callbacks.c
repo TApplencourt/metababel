@@ -2,7 +2,7 @@
 
 void btx_push_usr_messages(void *btx_handle, void *usr_data,
                            btx_source_status_t *status) {
-  long int foo[] = { 1, 2, 3 };
+  int64_t foo[] = { 1, 2, 3 };
   btx_push_message_event(btx_handle, foo);
   *status = BTX_SOURCE_END;
 }
