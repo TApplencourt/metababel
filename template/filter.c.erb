@@ -1,6 +1,7 @@
 #include "uthash.h"
 #include "utlist.h"
 #include <babeltrace2/babeltrace.h>
+#include <inttypes.h>
 #include <metababel/metababel.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -335,9 +336,9 @@ filter_message_iterator_next(bt_self_message_iterator *self_message_iterator,
  *                        |_|
  */
 static char *_btx_get_port_name(uint64_t current) {
-  int num_len = snprintf(NULL, 0, "in%ld", current);
+  int num_len = snprintf(NULL, 0, "in%" PRIu64, current);
   char *result = (char *)malloc(num_len + 1);
-  sprintf(result, "in%ld", current);
+  sprintf(result, "in%" PRIu64, current);
   return result;
 }
 
