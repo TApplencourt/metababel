@@ -16,11 +16,11 @@ jobs:
     name: 'Check: ${{matrix.compiler}}, ${{matrix.ruby}}, build_gem? ${{matrix.build_gem}}'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sudo add-apt-repository ppa:lttng/ppa
           sudo apt-get update
-      - uses: awalsh128/cache-apt-pkgs-action@latest
+      - uses: awalsh128/cache-apt-pkgs-action@54581a8d1a80cd2e5c3a14980b06d1d12531a9a0 # v2.0.1
         with:
           packages: ${{matrix.compiler}} ${{matrix.ruby}} babeltrace2 libbabeltrace2-dev valgrind libc6-dbg
           version: 1.0
@@ -47,8 +47,8 @@ jobs:
       # Bugs fixed upstream but not in the babeltrace2 of the other jobs: don't ask to remove their workaround
       METABABEL_BT2_UPSTREAM: 1
     steps:
-      - uses: actions/checkout@v6
-      - uses: awalsh128/cache-apt-pkgs-action@latest
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: awalsh128/cache-apt-pkgs-action@54581a8d1a80cd2e5c3a14980b06d1d12531a9a0 # v2.0.1
         with:
           packages: gcc g++ ruby3.3 autoconf automake libtool pkg-config libglib2.0-dev libfmt-dev flex bison valgrind libc6-dbg
           version: 1.0
@@ -79,11 +79,11 @@ jobs:
     runs-on: ubuntu-latest
     name: Check with example
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
           sudo add-apt-repository ppa:lttng/ppa
           sudo apt-get update
-      - uses: awalsh128/cache-apt-pkgs-action@latest
+      - uses: awalsh128/cache-apt-pkgs-action@54581a8d1a80cd2e5c3a14980b06d1d12531a9a0 # v2.0.1
         with:
           packages: ${{matrix.compiler}} ${{matrix.ruby}} babeltrace2 libbabeltrace2-dev
           version: 1.0

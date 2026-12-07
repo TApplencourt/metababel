@@ -1,6 +1,7 @@
 #include "uthash.h"
 #include "utlist.h"
 #include <babeltrace2/babeltrace.h>
+#include <inttypes.h>
 #include <metababel/metababel.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,7 +111,9 @@ static inline void filter_message_iterator_next_call_dispatchers(
   /* Event dispatcher */
   const char *class_name = bt_event_class_get_name(event_class);
   name_to_dispatcher_t *s = NULL;
-  HASH_FIND_STR(common_data->name_to_dispatcher, class_name, s);
+  /* Event class names are optional */
+  if (class_name)
+    HASH_FIND_STR(common_data->name_to_dispatcher, class_name, s);
   if (s) {
     (*((dispatcher_t(*))(s->dispatcher)))(s->callbacks, common_data,
                                           upstream_message);
@@ -335,9 +338,9 @@ filter_message_iterator_next(bt_self_message_iterator *self_message_iterator,
  *                        |_|
  */
 static char *_btx_get_port_name(uint64_t current) {
-  int num_len = snprintf(NULL, 0, "in%ld", current);
+  int num_len = snprintf(NULL, 0, "in%" PRIu64, current);
   char *result = (char *)malloc(num_len + 1);
-  sprintf(result, "in%ld", current);
+  sprintf(result, "in%" PRIu64, current);
   return result;
 }
 
@@ -416,7 +419,7 @@ filter_initialize(bt_self_component_filter *self_component_filter,
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
 
-bt_component_class_port_connected_method_status
+static bt_component_class_port_connected_method_status
 filter_input_port_connected(bt_self_component_filter *self_component_filter,
                             bt_self_component_port_input *self_port,
                             const bt_port_output *other_port) {

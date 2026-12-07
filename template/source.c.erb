@@ -84,7 +84,7 @@ source_message_iterator_next(bt_self_message_iterator *self_message_iterator,
 /*
  * Initializes the source component.
  */
-bt_component_class_initialize_method_status
+static bt_component_class_initialize_method_status
 source_initialize(bt_self_component_source *self_component_source,
                   bt_self_component_source_configuration *configuration,
                   const bt_value *params, void *initialize_method_data) {

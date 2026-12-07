@@ -56,7 +56,7 @@ static void btx_dispatch_<%= dispatcher.name_sanitized %>(
 <% end %>
 
 static void __attribute__((unused))
-bt_register_callbacks(void *btx_handle, const char *dispatcher_name,
+_btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
                       void *btx_dispatch_p, const char *id, void *callback) {
 
   name_to_dispatcher_t *s = NULL;
@@ -90,7 +90,7 @@ void btx_register_callbacks_<%= dispatch_type.name_sanitized %>(
     void *btx_handle,
     <%= dispatch_type.name_sanitized %>_callback_f *callback) {
   <% dispatch_type.matched_dispatchers.each do |dispatcher| %>
-  bt_register_callbacks(btx_handle, "<%= dispatcher.name %>",
+  _btx_register_callbacks(btx_handle, "<%= dispatcher.name %>",
                         (void *)&btx_dispatch_<%= dispatcher.name_sanitized %>,
                         "<%= dispatch_type.id %>", (void *)callback);
   <% end %>

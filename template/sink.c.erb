@@ -62,7 +62,9 @@ sink_consume(bt_self_component_sink *self_component_sink) {
     /* Event dispatcher */
     const char *class_name = bt_event_class_get_name(event_class);
     name_to_dispatcher_t *s = NULL;
-    HASH_FIND_STR(common_data->name_to_dispatcher, class_name, s);
+    /* Event class names are optional */
+    if (class_name)
+      HASH_FIND_STR(common_data->name_to_dispatcher, class_name, s);
     if (s) {
       (*((dispatcher_t(*))(s->dispatcher)))(s->callbacks, common_data,
                                             upstream_message);

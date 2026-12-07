@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Checkout source branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_BRANCH }}
           fetch-depth: 1
@@ -80,7 +80,7 @@ jobs:
 
     steps:
       - name: Checkout source branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.SOURCE_BRANCH }}
           token: ${{ secrets.KEEPALIVE_WORKFLOW }}
@@ -106,7 +106,7 @@ jobs:
 
       - name: Get current Ruby versions from matrix
         id: current_versions
-        uses: mikefarah/yq@master
+        uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e # v4.54.3
         with:
           cmd: yq '.jobs.build-and-check.strategy.matrix.ruby[]' "${{ env.CI_WORKFLOW_FILE }}"
 
@@ -125,7 +125,7 @@ jobs:
 
       - name: Update ruby matrix
         if: steps.decision.outputs.needed == 'true'
-        uses: mikefarah/yq@master
+        uses: mikefarah/yq@f2944b823f84906a127dbd29e4c2a3e60c4e550e # v4.54.3
         with:
           cmd: >-
             yq -i

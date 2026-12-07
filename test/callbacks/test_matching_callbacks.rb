@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'base_test'
 
 class TestMatchingConflictingSignatures < Test::Unit::TestCase
@@ -331,10 +333,15 @@ class TestMatchEventsSameSignatureDifferentParamName < Test::Unit::TestCase
   def self.startup
     @btx_components = [
       {
+        btx_component_type: 'SOURCE',
+        btx_component_downstream_model: './test/callbacks/cases_matching_callbacks/15.btx_model.yaml',
+        btx_log_path: './test/callbacks/cases_matching_callbacks/15.btx_log.in',
+      },
+      {
         btx_component_type: 'SINK',
         btx_component_upstream_model: './test/callbacks/cases_matching_callbacks/15.btx_model.yaml',
         btx_component_callbacks: './test/callbacks/cases_matching_callbacks/15.btx_callbacks.yaml',
-        btx_compilation_should_fail: false,
+        btx_file_usr_callbacks: './test/callbacks/cases_matching_callbacks/15.callbacks.c',
       },
     ]
   end

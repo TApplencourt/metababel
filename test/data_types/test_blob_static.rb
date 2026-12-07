@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'base_test'
 
 # Round-trip a fixed-length BLOB carrying the raw bytes of a struct: the source

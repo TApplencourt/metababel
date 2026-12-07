@@ -6,3 +6,8 @@ Style/TrailingCommaInArrayLiteral:
 
 Style/TrailingCommaInHashLiteral:
   EnforcedStyleForMultiline: comma
+
+# Field and value classes live in their parent class namespace
+# (class BTFieldClass::Integer::Unsigned < BTFieldClass::Integer)
+Style/ClassAndModuleChildren:
+  EnforcedStyle: compact
