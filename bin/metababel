@@ -1,4 +1,5 @@
 #!/usr/bin/env ruby
+# frozen_string_literal: true
 
 require 'yaml'
 require 'optparse'
@@ -8,7 +9,6 @@ require 'fileutils'
 require 'set'
 require 'ostruct'
 require 'abbrev'
-require 'pathname'
 
 class Array
   def join_with_prefix(sep)
@@ -130,7 +130,7 @@ class Dispatcher < BaseDispatch
   # Since body_args[1] is already indented, we avoid double-indentation.
   # The extra leading blank line is removed later.
   def body
-    "\n" + body_args[1]
+    "\n#{body_args[1]}"
   end
 
   def args
@@ -237,9 +237,9 @@ def get_dispatch_type(em, default_clock_class, context)
   # Modify the dispatcher to add the new dispatchType
   timestamp = default_clock_class ? [GeneratedArg.new('int64_t', '_timestamp')] : []
   event_class_name = [GeneratedArg.new('const char *', '_event_class_name')]
-  dispatch_type_args = matched_dispatchers.zip(signatures).map do |m, s|
+  dispatch_type_args = matched_dispatchers.zip(signatures).to_h do |m, s|
     [m.name, timestamp + event_class_name + s]
-  end.to_h
+  end
 
   name = em.set_id
   dispatch_type = DispatchType.new(
@@ -385,7 +385,7 @@ class ContextBuilder
         Dispatcher.new(e, event_name, 'setter', index_stream_class, index_event_class, default_clock_class)
       end
 
-      body_declarator_classes = "\n" + Babeltrace2Gen.context(indent: 1) do
+      body_declarator_classes = Babeltrace2Gen.context(output: +"\n", indent: 1) do
         t.get_declarator(variable: '_trace_class', self_component: '_self_component')
       end
 
@@ -394,7 +394,7 @@ class ContextBuilder
                                  else
                                    t.environment.entries.map do |e|
                                      args = {}
-                                     body = "\n" + Babeltrace2Gen.context(indent: 1) do
+                                     body = Babeltrace2Gen.context(output: +"\n", indent: 1) do
                                        e.get_setter(trace: '_trace', arg_variables: args)
                                      end
                                      [args['outputs'].first, body]
@@ -451,7 +451,6 @@ class ContextBuilder
     d.update(options) if list_symbols.include?('options')
     d.update(params) if list_symbols.include?('params')
     d.update(callback_types) if list_symbols.include?('callback_types')
-    d.update(static_callback_types) if list_symbols.include?('static_callback_types')
     d.update(downstream) if list_symbols.include?('downstream')
     d.update(upstream) if list_symbols.include?('upstream')
     d

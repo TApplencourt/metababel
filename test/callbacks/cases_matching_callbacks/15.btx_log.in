@@ -1,0 +1,2 @@
+event_1: { param_1 = "value_1" }
+event_2: { param_2 = "value_2" }

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'base_test'
 
 class TestSourceFilterHostnameEnvNoTimestamp < Test::Unit::TestCase
