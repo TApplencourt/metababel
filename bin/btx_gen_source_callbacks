@@ -79,10 +79,10 @@ def render_and_save(data, output_path)
 end
 
 DOCS = <<-DOCS.freeze
-  Usage: #{$0}.rb [options]
+  Usage: #{$PROGRAM_NAME} [options]
 
   Example:
-    ruby #{$0} -y stream_classes.yaml -i btx_log.txt -o callbacks.c
+    ruby #{$PROGRAM_NAME} -y stream_classes.yaml -i btx_log.txt -o callbacks.c
 DOCS
 
 # Display help if no arguments.

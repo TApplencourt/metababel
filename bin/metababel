@@ -130,7 +130,7 @@ class Dispatcher < BaseDispatch
   # Since body_args[1] is already indented, we avoid double-indentation.
   # The extra leading blank line is removed later.
   def body
-    "\n" + body_args[1]
+    "\n#{body_args[1]}"
   end
 
   def args
@@ -237,9 +237,9 @@ def get_dispatch_type(em, default_clock_class, context)
   # Modify the dispatcher to add the new dispatchType
   timestamp = default_clock_class ? [GeneratedArg.new('int64_t', '_timestamp')] : []
   event_class_name = [GeneratedArg.new('const char *', '_event_class_name')]
-  dispatch_type_args = matched_dispatchers.zip(signatures).map do |m, s|
+  dispatch_type_args = matched_dispatchers.zip(signatures).to_h do |m, s|
     [m.name, timestamp + event_class_name + s]
-  end.to_h
+  end
 
   name = em.set_id
   dispatch_type = DispatchType.new(

@@ -11,8 +11,7 @@ module HashRefinements
 end
 
 module Babeltrace2Gen
-  class GeneratedArg < Struct.new(:type, :name)
-  end
+  GeneratedArg = Struct.new(:type, :name)
 
   module BTFromH
     def from_h(parent, model)
@@ -771,11 +770,10 @@ module Babeltrace2Gen
           end
           pr "#{variable} = bt_field_class_array_dynamic_with_length_field_location_create(#{trace_class}, #{element_field_class_variable}, #{loc});"
           pr "bt_field_location_put_ref(#{loc});"
-          pr "bt_field_class_put_ref(#{element_field_class_variable});"
         else
           pr "#{variable} = bt_field_class_array_dynamic_without_length_field_location_create(#{trace_class}, #{element_field_class_variable});"
-          pr "bt_field_class_put_ref(#{element_field_class_variable});"
         end
+        pr "bt_field_class_put_ref(#{element_field_class_variable});"
       end
     end
 

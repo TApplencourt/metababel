@@ -29,7 +29,7 @@ module Babeltrace2Gen
       end.flatten
       return false unless attrs.all?
 
-      attrs.filter { |a| a.is_a?(Babeltrace2Gen::GeneratedArg) }
+      attrs.grep(Babeltrace2Gen::GeneratedArg)
     end
   end
 

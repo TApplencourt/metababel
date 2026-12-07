@@ -9,9 +9,9 @@ module Assertions
 
   def run_command(cmd, refute: false)
     puts(cmd) if ENV['METABABEL_VERBOSE']
-    stdout_str, stderr_str, exit_code = Open3.capture3(cmd)
+    stdout_str, stderr_str, status = Open3.capture3(cmd)
     # Sorry, it's a little too smart....
-    assert((exit_code == 0) != refute, "cmd:#{cmd}\nstderr_str:#{stderr_str}")
+    assert(status.success? != refute, "cmd:#{cmd}\nstderr_str:#{stderr_str}")
     stdout_str
   end
 end
