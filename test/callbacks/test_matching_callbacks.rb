@@ -339,3 +339,22 @@ class TestMatchEventsSameSignatureDifferentParamName < Test::Unit::TestCase
     ]
   end
 end
+
+class TestMatchingMemberMatchedTwice < Test::Unit::TestCase
+  # Two match members (^dummy, _1$) matching the same member (dummy_1), in one of the
+  # matched events: should fail, not silently skip that event.
+  include GenericTest
+  extend VariableAccessor
+  include VariableClassAccessor
+
+  def self.startup
+    @btx_components = [
+      {
+        btx_component_type: 'SINK',
+        btx_component_upstream_model: './test/callbacks/cases_matching_callbacks/16.btx_model.yaml',
+        btx_component_callbacks: './test/callbacks/cases_matching_callbacks/16.btx_callbacks.yaml',
+        btx_metababel_generation_fail: true,
+      },
+    ]
+  end
+end
