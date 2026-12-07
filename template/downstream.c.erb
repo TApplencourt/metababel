@@ -145,8 +145,8 @@ static void btx_streams_put_ref(bt_trace *trace) {
   <% end %>
 }
 
-bool btx_downstream_trace_create(common_data_t *common_data,
-                                 bt_self_component *self_component) {
+bool btx_internal_downstream_trace_create(common_data_t *common_data,
+                                          bt_self_component *self_component) {
   bt_trace_class *trace_class =
       btx_downstream_trace_class_create_rec(self_component);
   if (!trace_class)
@@ -159,7 +159,7 @@ bool btx_downstream_trace_create(common_data_t *common_data,
   return true;
 }
 
-void btx_downstream_trace_destroy(common_data_t *common_data) {
+void btx_internal_downstream_trace_destroy(common_data_t *common_data) {
   if (!common_data->downstream_trace)
     return;
   btx_streams_put_ref(common_data->downstream_trace); // ??
@@ -195,7 +195,7 @@ void btx_internal_push_messages_stream_beginning(
     bt_packet *packet = bt_packet_create(stream);
     common_data->downstream_packets[<%= i %>] = packet;
     if (packet)
-      btx_downstream_push_message(
+      btx_internal_downstream_push_message(
           message_iterator_private_data,
           bt_message_packet_beginning_create(self_message_iterator, packet));
     else
@@ -222,7 +222,7 @@ void btx_internal_push_messages_stream_end(
                             ? common_data->downstream_packets[<%= i %>]
                             : NULL;
     if (packet) {
-      btx_downstream_push_message(
+      btx_internal_downstream_push_message(
           message_iterator_private_data,
           bt_message_packet_end_create(self_message_iterator, packet));
       bt_packet_put_ref(packet);

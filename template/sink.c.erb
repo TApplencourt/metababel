@@ -71,7 +71,7 @@ sink_initialize(bt_self_component_sink *self_component_sink,
   bt_component_class_initialize_method_status status;
 
   /* Allocate a private data structure */
-  common_data_t *common_data = btx_common_data_create(params);
+  common_data_t *common_data = btx_internal_common_data_create(params);
   if (!common_data)
     return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
 
@@ -88,13 +88,13 @@ sink_initialize(bt_self_component_sink *self_component_sink,
    * component, this sink component can create a message iterator
    * to consume messages.
    */
-  status = btx_initialize_status_from_add_port(
+  status = btx_internal_initialize_status_from_add_port(
       bt_self_component_sink_add_input_port(self_component_sink, "in", NULL,
                                             NULL));
   if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
     goto error;
 
-  status = btx_common_data_init_usr(common_data);
+  status = btx_internal_common_data_init_usr(common_data);
   if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
     goto error;
 
@@ -102,12 +102,12 @@ sink_initialize(bt_self_component_sink *self_component_sink,
 
 error:
   /* The finalization method isn't called when the initialization fails */
-  btx_common_data_destroy(common_data);
+  btx_internal_common_data_destroy(common_data);
   return status;
 }
 
 static void sink_finalize(bt_self_component_sink *self_component_sink) {
-  btx_common_data_finalize((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_finalize((common_data_t *)bt_self_component_get_data(
       bt_self_component_sink_as_self_component(self_component_sink)));
 }
 

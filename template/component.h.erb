@@ -29,7 +29,7 @@ struct btx_params_s {
 }; <%# Need empty line for nice code gen %>
 typedef struct btx_params_s btx_params_t;
 
-bool btx_populate_params(common_data_t *common_data);
+bool btx_internal_populate_params(common_data_t *common_data);
 
 struct callbacks_s {
   <% callback_types.each do |c| %>
@@ -161,14 +161,15 @@ void btx_register_usr_callbacks(void *btx_handle);
 void btx_internal_unregister_callbacks(common_data_t *common_data);
 
 /* Component's private data, common to all component types */
-common_data_t *btx_common_data_create(const bt_value *params);
+common_data_t *btx_internal_common_data_create(const bt_value *params);
 bt_component_class_initialize_method_status
-btx_common_data_init_usr(common_data_t *common_data);
-void btx_common_data_finalize(common_data_t *common_data);
-void btx_common_data_destroy(common_data_t *common_data);
+btx_internal_common_data_init_usr(common_data_t *common_data);
+void btx_internal_common_data_finalize(common_data_t *common_data);
+void btx_internal_common_data_destroy(common_data_t *common_data);
 
 static inline bt_component_class_initialize_method_status
-btx_initialize_status_from_add_port(bt_self_component_add_port_status status) {
+btx_internal_initialize_status_from_add_port(
+    bt_self_component_add_port_status status) {
   switch (status) {
   case BT_SELF_COMPONENT_ADD_PORT_STATUS_OK:
     return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;

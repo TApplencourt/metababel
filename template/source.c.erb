@@ -95,7 +95,7 @@ source_initialize(bt_self_component_source *self_component_source,
   bt_component_class_initialize_method_status status;
 
   /* Allocate a private data structure */
-  common_data_t *common_data = btx_common_data_create(params);
+  common_data_t *common_data = btx_internal_common_data_create(params);
   if (!common_data)
     return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
 
@@ -104,7 +104,7 @@ source_initialize(bt_self_component_source *self_component_source,
       bt_self_component_source_as_self_component(self_component_source);
 
   /* Instantiate a `downstream_trace` and all the children stream */
-  if (!btx_downstream_trace_create(common_data, self_component)) {
+  if (!btx_internal_downstream_trace_create(common_data, self_component)) {
     status = BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_MEMORY_ERROR;
     goto error;
   }
@@ -119,13 +119,13 @@ source_initialize(bt_self_component_source *self_component_source,
    * a filter or a sink component. Once a downstream component is
    * connected, it can create our message iterator.
    */
-  status = btx_initialize_status_from_add_port(
+  status = btx_internal_initialize_status_from_add_port(
       bt_self_component_source_add_output_port(self_component_source, "out",
                                                NULL, NULL));
   if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
     goto error;
 
-  status = btx_common_data_init_usr(common_data);
+  status = btx_internal_common_data_init_usr(common_data);
   if (status != BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK)
     goto error;
 
@@ -133,7 +133,7 @@ source_initialize(bt_self_component_source *self_component_source,
 
 error:
   /* The finalization method isn't called when the initialization fails */
-  btx_common_data_destroy(common_data);
+  btx_internal_common_data_destroy(common_data);
   return status;
 }
 
@@ -171,7 +171,7 @@ source_message_iterator_initialize(
 }
 
 static void source_finalize(bt_self_component_source *self_component_source) {
-  btx_common_data_finalize((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_finalize((common_data_t *)bt_self_component_get_data(
       bt_self_component_source_as_self_component(self_component_source)));
 }
 

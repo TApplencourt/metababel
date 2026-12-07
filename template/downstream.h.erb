@@ -14,13 +14,13 @@ void btx_internal_downstream_push_message(
 
 /* Create the downstream trace class, a trace of it and all its streams.
  * Returns false on memory error */
-bool btx_downstream_trace_create(common_data_t *common_data,
-                                 bt_self_component *self_component);
-void btx_downstream_trace_destroy(common_data_t *common_data);
+bool btx_internal_downstream_trace_create(common_data_t *common_data,
+                                          bt_self_component *self_component);
+void btx_internal_downstream_trace_destroy(common_data_t *common_data);
 
 /* Release the messages and packets a message iterator still holds (early
  * teardown), and free its downstream queue */
-void btx_downstream_message_iterator_finalize(
+void btx_internal_downstream_message_iterator_finalize(
     btx_message_iterator_t *message_iterator_private_data);
 
 void btx_internal_push_messages_stream_beginning(

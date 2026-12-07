@@ -90,7 +90,7 @@ _btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
     if (!s || !callbacks) {
       free(s);
       free(callbacks);
-      /* Reported by btx_common_data_init_usr */
+      /* Reported by btx_internal_common_data_init_usr */
       ((common_data_t *)btx_handle)->memory_error = true;
       return;
     }
