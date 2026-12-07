@@ -712,7 +712,7 @@ module Babeltrace2Gen
     def get_getter(field:, arg_variables:)
       length = @length
       usr_var = bt_get_variable(arg_variables, is_array: true)
-      pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(#{usr_var.name}));"
+      pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(*#{usr_var.name}));"
       pr "for(uint64_t _i=0; _i < #{length} ; _i++)"
       scope do
         v = "#{field}_e"
@@ -779,7 +779,7 @@ module Babeltrace2Gen
       length = "#{field}_length"
       pr "uint64_t #{length} = bt_field_array_get_length(#{field});"
       usr_var = bt_get_variable(arg_variables, is_array: true)
-      pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(#{usr_var.name}));"
+      pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(*#{usr_var.name}));"
       pr "for(uint64_t _i=0; _i < #{length} ; _i++)"
       scope do
         v = "#{field}_e"
