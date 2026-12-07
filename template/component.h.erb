@@ -29,7 +29,7 @@ struct btx_params_s {
 }; <%# Need empty line for nice code gen %>
 typedef struct btx_params_s btx_params_t;
 
-void btx_populate_params(common_data_t *common_data_t);
+void btx_populate_params(common_data_t *common_data);
 
 struct callbacks_s {
   <% callback_types.each do |c| %>
