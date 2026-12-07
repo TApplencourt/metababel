@@ -4,7 +4,7 @@
 #include <metababel/btx_downstream.h>
 #include <stdlib.h>
 
-void btx_downstream_move_messages(
+void btx_internal_downstream_move_messages(
     btx_message_iterator_t *message_iterator_private_data,
     bt_message_array_const messages, uint64_t capacity, uint64_t *count) {
 
@@ -47,7 +47,7 @@ void btx_register_on_downstream_message_callback(
 }
 <% end %>
 // Used internally to push messages downstreams
-void btx_downstream_push_message(
+void btx_internal_downstream_push_message(
     btx_message_iterator_t *message_iterator_private_data,
     const bt_message *message) {
 
@@ -113,7 +113,7 @@ static void btx_streams_put_ref(bt_trace *trace) {
 }
 
 void btx_internal_downstream_trace_create(common_data_t *common_data,
-                                 bt_self_component *self_component) {
+                                          bt_self_component *self_component) {
   bt_trace_class *trace_class =
       btx_downstream_trace_class_create_rec(self_component);
   common_data->downstream_trace = btx_downstream_trace_create_rec(trace_class);
@@ -127,7 +127,7 @@ void btx_internal_downstream_trace_destroy(common_data_t *common_data) {
   bt_trace_put_ref(common_data->downstream_trace);
 }
 
-void btx_push_messages_stream_beginning(
+void btx_internal_push_messages_stream_beginning(
     bt_self_message_iterator *self_message_iterator,
     btx_message_iterator_t *message_iterator_private_data) {
 
@@ -142,14 +142,15 @@ void btx_push_messages_stream_beginning(
     bt_stream *stream = bt_trace_borrow_stream_by_index(trace, <%= i %>);
     bt_message *message =
         bt_message_stream_beginning_create(self_message_iterator, stream);
-    btx_downstream_push_message(message_iterator_private_data, message);
+    btx_internal_downstream_push_message(message_iterator_private_data,
+                                         message);
     <% if s.packet_context_field_class %>
     /* The stream class supports packets: all the events of this stream go
      * in a single packet, opened right after the stream beginning. Its
      * context fields keep their default values. */
     bt_packet *packet = bt_packet_create(stream);
     common_data->downstream_packets[<%= i %>] = packet;
-    btx_downstream_push_message(
+    btx_internal_downstream_push_message(
         message_iterator_private_data,
         bt_message_packet_beginning_create(self_message_iterator, packet));
     <% end %>
@@ -159,7 +160,7 @@ void btx_push_messages_stream_beginning(
   (void)trace;
 }
 
-void btx_push_messages_stream_end(
+void btx_internal_push_messages_stream_end(
     bt_self_message_iterator *self_message_iterator,
     btx_message_iterator_t *message_iterator_private_data) {
 
@@ -171,7 +172,7 @@ void btx_push_messages_stream_end(
     <% if s.packet_context_field_class %>
     /* Close the stream's packet before ending the stream */
     bt_packet *packet = common_data->downstream_packets[<%= i %>];
-    btx_downstream_push_message(
+    btx_internal_downstream_push_message(
         message_iterator_private_data,
         bt_message_packet_end_create(self_message_iterator, packet));
     bt_packet_put_ref(packet);
@@ -179,7 +180,8 @@ void btx_push_messages_stream_end(
     <% end %>
     bt_message *message =
         bt_message_stream_end_create(self_message_iterator, stream);
-    btx_downstream_push_message(message_iterator_private_data, message);
+    btx_internal_downstream_push_message(message_iterator_private_data,
+                                         message);
   }
   <% end %>
   <% if stream_classes.any?(&:packet_context_field_class) %>
@@ -238,7 +240,8 @@ void btx_push_message_<%= e.name_sanitized %>(
   btx_message_iterator_t *_message_iterator_private_data =
       (btx_message_iterator_t *)bt_self_message_iterator_get_data(
           common_data->self_message_iterator);
-  btx_downstream_push_message(_message_iterator_private_data, _message);
+  btx_internal_downstream_push_message(_message_iterator_private_data,
+                                       _message);
 }
 <% end %>
 

@@ -41,8 +41,8 @@ filter_message_iterator_next_finalizing(
      BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_OK, and we will be recalled
      latter by BT
    */
-  btx_downstream_move_messages(message_iterator_private_data, messages,
-                               capacity, count);
+  btx_internal_downstream_move_messages(message_iterator_private_data, messages,
+                                        capacity, count);
   return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_OK;
 }
 
@@ -67,8 +67,8 @@ filter_message_iterator_next_processing_sending(
     return BT_MESSAGE_ITERATOR_CLASS_NEXT_METHOD_STATUS_ERROR;
   }
 
-  btx_downstream_move_messages(message_iterator_private_data, messages,
-                               capacity, count);
+  btx_internal_downstream_move_messages(message_iterator_private_data, messages,
+                                        capacity, count);
 
   /* No more messages to send; we can transition back to reading
      If not, this function will be called again
@@ -110,13 +110,13 @@ static inline void filter_message_iterator_next_call_dispatchers(
   } else {
     /* Push upstream message to downstream */
     <% if options[:drop] %>
-      /* Drop message. Including PACKET_{BEGIN,END} messages.
-       * It's ok as ALL message will be drop, so we will never get
-       * any EVENT without BEGIN */
-      bt_message_put_ref(upstream_message);
+    /* Drop message. Including PACKET_{BEGIN,END} messages.
+     * It's ok as ALL message will be drop, so we will never get
+     * any EVENT without BEGIN */
+    bt_message_put_ref(upstream_message);
     <% else %>
-      btx_downstream_push_message(message_iterator_private_data,
-                                  upstream_message);
+    btx_internal_downstream_push_message(message_iterator_private_data,
+                                         upstream_message);
     <% end %>
   }
 }
@@ -127,13 +127,13 @@ filter_message_iterator_next_processing_reading_to_finalizing(
     btx_message_iterator_t *message_iterator_private_data) {
 
   /* Call Finalize user callback */
-  btx_call_callbacks_finalize_processing(
+  btx_internal_call_callbacks_finalize_processing(
       message_iterator_private_data->common_data,
       message_iterator_private_data->common_data->usr_data);
 
   /* End of Stream */
-  btx_push_messages_stream_end(self_message_iterator,
-                               message_iterator_private_data);
+  btx_internal_push_messages_stream_end(self_message_iterator,
+                                        message_iterator_private_data);
 
   /* Transition to switch */
   message_iterator_private_data->state = BTX_FILTER_STATE_FINALIZING;
@@ -152,8 +152,8 @@ static inline void filter_message_iterator_next_processing_reading_callbacks(
     const bt_message *upstream_message = upstream_messages[upstream_i];
     /* Forward all non-event-messages downstream */
     if (bt_message_get_type(upstream_message) != BT_MESSAGE_TYPE_EVENT) {
-      btx_downstream_push_message(message_iterator_private_data,
-                                  upstream_message);
+      btx_internal_downstream_push_message(message_iterator_private_data,
+                                           upstream_message);
     } else {
       filter_message_iterator_next_call_dispatchers(
           upstream_message, message_iterator_private_data);
@@ -263,11 +263,11 @@ filter_message_iterator_next_initializing(
           self_message_iterator);
 
   /* Beginning of Stream */
-  btx_push_messages_stream_beginning(self_message_iterator,
-                                     message_iterator_private_data);
+  btx_internal_push_messages_stream_beginning(self_message_iterator,
+                                              message_iterator_private_data);
 
   /* Call Initialize user callback */
-  btx_call_callbacks_initialize_processing(
+  btx_internal_call_callbacks_initialize_processing(
       message_iterator_private_data->common_data,
       message_iterator_private_data->common_data->usr_data);
 

@@ -11,7 +11,7 @@ typedef void(dispatcher_t)(callbacks_t *callbacks, common_data_t *common_data,
 /* Call the user callbacks of an event message. Returns false if its event
  * class has no dispatcher (no callback can match it) */
 bool btx_internal_upstream_dispatch_message(common_data_t *common_data,
-                                   const bt_message *upstream_message);
+                                            const bt_message *upstream_message);
 
 <%# The Function who register the callbacks to the dispatcher %>
 <% dispatch_types.each do |dispatch_type| %>

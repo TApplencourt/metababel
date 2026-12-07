@@ -29,7 +29,7 @@ struct btx_params_s {
 }; <%# Need empty line for nice code gen %>
 typedef struct btx_params_s btx_params_t;
 
-void btx_populate_params(common_data_t *common_data);
+void btx_internal_populate_params(common_data_t *common_data);
 
 struct callbacks_s {
   <% callback_types.each do |c| %>
@@ -155,7 +155,7 @@ typedef struct btx_message_iterator_s btx_message_iterator_t;
 <% end %>
 
 void btx_register_usr_callbacks(void *btx_handle);
-void btx_unregister_callbacks(common_data_t *common_data);
+void btx_internal_unregister_callbacks(common_data_t *common_data);
 
 /* Component's private data, common to all component types */
 common_data_t *btx_internal_common_data_create(const bt_value *params);
@@ -164,7 +164,8 @@ void btx_internal_common_data_destroy(common_data_t *common_data);
 
 bt_component_class_get_supported_mip_versions_method_status
 btx_internal_get_supported_mip_versions(
-    bt_self_component_class_<%= options[:'component-type'].downcase %> *self_component_class,
+    bt_self_component_class_<%= options[:'component-type'].downcase %>
+        *self_component_class,
     const bt_value *params, void *initialize_method_data,
     bt_logging_level logging_level,
     bt_integer_range_set_unsigned *supported_versions);
@@ -178,7 +179,7 @@ typedef void <%= e.name_sanitized %>_static_callback_f(
 void btx_register_callbacks_<%= e.name_sanitized %>(
     void *btx_handle, <%= e.name_sanitized %>_static_callback_f *callback);
 
-void btx_call_callbacks_<%= e.name_sanitized %>(
+void btx_internal_call_callbacks_<%= e.name_sanitized %>(
     common_data_t *common_data, <%= e.args.map{ |s| s.type }.join(", ") %>);
 <% end %>
 
