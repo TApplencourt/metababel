@@ -13,7 +13,8 @@ module Assertions
     puts(cmd) if ENV['METABABEL_VERBOSE']
     stdout_str, stderr_str, status = Open3.capture3(cmd)
     # Sorry, it's a little too smart....
-    assert(status.success? != refute, "cmd:#{cmd}\nstderr_str:#{stderr_str}")
+    # success? is nil, not false, when a signal killed the command (e.g. a failed assert or a segfault)
+    assert((status.success? || false) != refute, "cmd:#{cmd}\nstderr_str:#{stderr_str}")
     stdout_str
   end
 end
