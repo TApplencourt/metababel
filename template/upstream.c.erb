@@ -1,3 +1,6 @@
+/* On allocation failure, uthash exit()s by default: roll the add back instead
+ * (checked with hh.tbl in _btx_register_callbacks) */
+#define HASH_NONFATAL_OOM 1
 #include "utarray.h"
 #include "uthash.h"
 #include <assert.h>
@@ -73,6 +76,30 @@ bool btx_internal_upstream_dispatch_message(
   return true;
 }
 
+/* utarray_new and utarray_push_back exit() on allocation failure: allocate and
+ * grow the array here instead, so utarray_push_back never allocates */
+static bool __attribute__((unused)) _btx_push_callback(UT_array **callbacks,
+                                                       void *callback) {
+  if (!*callbacks) {
+    UT_array *a = (UT_array *)malloc(sizeof(UT_array));
+    if (!a)
+      return false;
+    utarray_init(a, &ut_ptr_icd);
+    *callbacks = a;
+  }
+  UT_array *a = *callbacks;
+  if (a->i == a->n) {
+    const unsigned n = a->n ? 2 * a->n : 8;
+    char *d = (char *)realloc(a->d, n * a->icd.sz);
+    if (!d)
+      return false;
+    a->d = d;
+    a->n = n;
+  }
+  utarray_push_back(a, &callback);
+  return true;
+}
+
 static void __attribute__((unused))
 _btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
                         void *btx_dispatch_p, const char *id, void *callback) {
@@ -99,14 +126,20 @@ _btx_register_callbacks(void *btx_handle, const char *dispatcher_name,
     s->callbacks = callbacks;
     // 2. Register it
     HASH_ADD_KEYPTR(hh, *name_to_dispatcher, s->name, strlen(s->name), s);
+    if (!s->hh.tbl) {
+      /* Out of memory: uthash didn't add it */
+      free(callbacks);
+      free(s);
+      ((common_data_t *)btx_handle)->memory_error = true;
+      return;
+    }
   }
 
   <% callback_types.each_with_index do |id,i| %>
   <%= i == 0 ? "if" : "else if" %>(strcmp("<%= id %>", id) == 0) {
     // Add the callbacks to the array
-    if (!s->callbacks-><%= id %>)
-      utarray_new(s->callbacks-><%= id %>, &ut_ptr_icd);
-    utarray_push_back(s->callbacks-><%= id %>, &callback);
+    if (!_btx_push_callback(&s->callbacks-><%= id %>, callback))
+      ((common_data_t *)btx_handle)->memory_error = true;
   }
   <% end %>
 }
