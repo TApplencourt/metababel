@@ -52,10 +52,29 @@ jobs:
         with:
           packages: gcc g++ ruby3.3 autoconf automake libtool pkg-config libglib2.0-dev libfmt-dev flex bison valgrind libc6-dbg
           version: 1.0
-      - name: Build babeltrace2 master
+      # Building babeltrace2 takes minutes: cache its install, keyed on master's
+      # current commit (and the Ubuntu release it was built on), so it is only
+      # rebuilt when master moves. Bump the trailing -v1 when changing the build.
+      - name: Resolve babeltrace2 master
+        id: bt2
         run: |
-          git clone --depth 1 https://github.com/efficios/babeltrace /tmp/babeltrace
+          sha=$(git ls-remote https://github.com/efficios/babeltrace refs/heads/master | cut -f1)
+          . /etc/os-release
+          echo "babeltrace master: $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "key=bt2-master-$ID-$VERSION_ID-$sha-v1" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: bt2-cache
+        with:
+          path: ~/bt2-stage
+          key: ${{ steps.bt2.outputs.key }}
+      - name: Build babeltrace2 master
+        if: steps.bt2-cache.outputs.cache-hit != 'true'
+        run: |
+          git init -q /tmp/babeltrace
           cd /tmp/babeltrace
+          git fetch -q --depth 1 https://github.com/efficios/babeltrace ${{ steps.bt2.outputs.sha }}
+          git checkout -q FETCH_HEAD
           git log -1 --format='babeltrace master: %H %cd'
           ./bootstrap
           # Use the system {fmt} (libfmt-dev). babeltrace2 requires fmt >= 10.1.1, but
@@ -66,7 +85,17 @@ jobs:
             --disable-python-bindings --disable-python-plugins --disable-tests \
             FMT_CFLAGS=" " FMT_LIBS="$(pkg-config --libs fmt)"
           make -j"$(nproc)"
-          sudo make install
+          # Stage the install (cached below), then copy it into /usr/local
+          make install DESTDIR="$HOME/bt2-stage"
+      # Save right away: a test failure must not throw the build away
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.bt2-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/bt2-stage
+          key: ${{ steps.bt2.outputs.key }}
+      - name: Install babeltrace2 master
+        run: |
+          sudo cp -a --no-preserve=ownership "$HOME/bt2-stage/." /
           sudo ldconfig
           babeltrace2 --version
       - name: Run tests
