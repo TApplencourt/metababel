@@ -89,14 +89,14 @@ source_initialize(bt_self_component_source *self_component_source,
                   bt_self_component_source_configuration *configuration,
                   const bt_value *params, void *initialize_method_data) {
   /* Allocate a private data structure */
-  common_data_t *common_data = btx_common_data_create(params);
+  common_data_t *common_data = btx_internal_common_data_create(params);
 
   /* Upcast `self_component_source` to the `bt_self_component` type */
   bt_self_component *self_component =
       bt_self_component_source_as_self_component(self_component_source);
 
   /* Instantiate a `downstream_trace` and all the children stream */
-  btx_downstream_trace_create(common_data, self_component);
+  btx_internal_downstream_trace_create(common_data, self_component);
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(self_component, common_data);
@@ -111,7 +111,7 @@ source_initialize(bt_self_component_source *self_component_source,
   bt_self_component_source_add_output_port(self_component_source, "out", NULL,
                                            NULL);
 
-  btx_common_data_init_usr(common_data);
+  btx_internal_common_data_init_usr(common_data);
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
@@ -148,7 +148,7 @@ source_message_iterator_initialize(
 }
 
 static void source_finalize(bt_self_component_source *self_component_source) {
-  btx_common_data_destroy((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_destroy((common_data_t *)bt_self_component_get_data(
       bt_self_component_source_as_self_component(self_component_source)));
 }
 
@@ -159,7 +159,8 @@ static void source_message_iterator_finalize(
       (btx_message_iterator_t *)bt_self_message_iterator_get_data(
           self_message_iterator);
 
-  btx_downstream_message_iterator_finalize(message_iterator_private_data);
+  btx_internal_downstream_message_iterator_finalize(
+      message_iterator_private_data);
 
   /* Free the allocated structure */
   free(message_iterator_private_data);
@@ -173,7 +174,7 @@ BT_PLUGIN_SOURCE_COMPONENT_CLASS(<%= options[:'component-name'] %>,
                                  source_message_iterator_next);
 
 BT_PLUGIN_SOURCE_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD(
-    <%= options[:'component-name'] %>, btx_get_supported_mip_versions);
+    <%= options[:'component-name'] %>, btx_internal_get_supported_mip_versions);
 BT_PLUGIN_SOURCE_COMPONENT_CLASS_INITIALIZE_METHOD(
     <%= options[:'component-name'] %>, source_initialize);
 BT_PLUGIN_SOURCE_COMPONENT_CLASS_FINALIZE_METHOD(

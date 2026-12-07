@@ -54,7 +54,7 @@ sink_consume(bt_self_component_sink *self_component_sink) {
       continue;
     }
 
-    btx_upstream_dispatch_message(common_data, upstream_message);
+    btx_internal_upstream_dispatch_message(common_data, upstream_message);
     bt_message_put_ref(upstream_message);
   }
 end:
@@ -69,7 +69,7 @@ sink_initialize(bt_self_component_sink *self_component_sink,
                 bt_self_component_sink_configuration *configuration,
                 const bt_value *params, void *initialize_method_data) {
   /* Allocate a private data structure */
-  common_data_t *common_data = btx_common_data_create(params);
+  common_data_t *common_data = btx_internal_common_data_create(params);
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(
@@ -86,13 +86,13 @@ sink_initialize(bt_self_component_sink *self_component_sink,
    */
   bt_self_component_sink_add_input_port(self_component_sink, "in", NULL, NULL);
 
-  btx_common_data_init_usr(common_data);
+  btx_internal_common_data_init_usr(common_data);
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
 
 static void sink_finalize(bt_self_component_sink *self_component_sink) {
-  btx_common_data_destroy((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_destroy((common_data_t *)bt_self_component_get_data(
       bt_self_component_sink_as_self_component(self_component_sink)));
 }
 
@@ -126,7 +126,7 @@ BT_PLUGIN(<%= options[:'plugin-name'] %>);
 BT_PLUGIN_SINK_COMPONENT_CLASS(<%= options[:'component-name'] %>, sink_consume);
 
 BT_PLUGIN_SINK_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD(
-    <%= options[:'component-name'] %>, btx_get_supported_mip_versions);
+    <%= options[:'component-name'] %>, btx_internal_get_supported_mip_versions);
 BT_PLUGIN_SINK_COMPONENT_CLASS_INITIALIZE_METHOD(
     <%= options[:'component-name'] %>, sink_initialize);
 BT_PLUGIN_SINK_COMPONENT_CLASS_FINALIZE_METHOD(

@@ -33,7 +33,7 @@ void btx_call_callbacks_<%= e.name_sanitized %>(
 }
 <% end %>
 
-common_data_t *btx_common_data_create(const bt_value *params) {
+common_data_t *btx_internal_common_data_create(const bt_value *params) {
   common_data_t *common_data =
       (common_data_t *)calloc(1, sizeof(common_data_t));
   common_data->static_callbacks =
@@ -45,7 +45,7 @@ common_data_t *btx_common_data_create(const bt_value *params) {
 }
 
 /* Read the parameters, then let the user initialize the component */
-void btx_common_data_init_usr(common_data_t *common_data) {
+void btx_internal_common_data_init_usr(common_data_t *common_data) {
   /* Read parameters */
   btx_populate_params(common_data);
   /* Register User Callbacks */
@@ -57,11 +57,11 @@ void btx_common_data_init_usr(common_data_t *common_data) {
                                  common_data->btx_params);
 }
 
-void btx_common_data_destroy(common_data_t *common_data) {
+void btx_internal_common_data_destroy(common_data_t *common_data) {
   /* Finalize Component */
   btx_call_callbacks_finalize_component(common_data, common_data->usr_data);
 <% if ['SOURCE', 'FILTER'].include?(options[:'component-type']) %>
-  btx_downstream_trace_destroy(common_data);
+  btx_internal_downstream_trace_destroy(common_data);
 <% end %>
   /* Delete name_to_dispatchers */
   btx_unregister_callbacks(common_data);
@@ -75,7 +75,7 @@ void btx_common_data_destroy(common_data_t *common_data) {
 /* Advertise support for MIP version 1, required for CTF2 features such as
  * BLOB fields. Without this method a component defaults to MIP 0 only. */
 bt_component_class_get_supported_mip_versions_method_status
-btx_get_supported_mip_versions(
+btx_internal_get_supported_mip_versions(
     bt_self_component_class_<%= options[:'component-type'].downcase %> *self_component_class,
     const bt_value *params, void *initialize_method_data,
     bt_logging_level logging_level,

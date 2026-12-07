@@ -158,12 +158,12 @@ void btx_register_usr_callbacks(void *btx_handle);
 void btx_unregister_callbacks(common_data_t *common_data);
 
 /* Component's private data, common to all component types */
-common_data_t *btx_common_data_create(const bt_value *params);
-void btx_common_data_init_usr(common_data_t *common_data);
-void btx_common_data_destroy(common_data_t *common_data);
+common_data_t *btx_internal_common_data_create(const bt_value *params);
+void btx_internal_common_data_init_usr(common_data_t *common_data);
+void btx_internal_common_data_destroy(common_data_t *common_data);
 
 bt_component_class_get_supported_mip_versions_method_status
-btx_get_supported_mip_versions(
+btx_internal_get_supported_mip_versions(
     bt_self_component_class_<%= options[:'component-type'].downcase %> *self_component_class,
     const bt_value *params, void *initialize_method_data,
     bt_logging_level logging_level,

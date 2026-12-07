@@ -103,7 +103,7 @@ static inline void filter_message_iterator_next_call_dispatchers(
     const bt_message *upstream_message,
     btx_message_iterator_t *message_iterator_private_data) {
 
-  if (btx_upstream_dispatch_message(
+  if (btx_internal_upstream_dispatch_message(
           message_iterator_private_data->common_data, upstream_message)) {
     /* Drop message */
     bt_message_put_ref(upstream_message);
@@ -338,7 +338,7 @@ filter_initialize(bt_self_component_filter *self_component_filter,
                   const bt_value *params, void *initialize_method_data) {
 
   /* Allocate a private data structure */
-  common_data_t *common_data = btx_common_data_create(params);
+  common_data_t *common_data = btx_internal_common_data_create(params);
 
   /* Set the component's user data to our private data structure */
   bt_self_component_set_data(
@@ -378,9 +378,9 @@ filter_initialize(bt_self_component_filter *self_component_filter,
   bt_self_component *self_component =
       bt_self_component_filter_as_self_component(self_component_filter);
   /* Instantiate a `downstream_trace` and all the children stream */
-  btx_downstream_trace_create(common_data, self_component);
+  btx_internal_downstream_trace_create(common_data, self_component);
 
-  btx_common_data_init_usr(common_data);
+  btx_internal_common_data_init_usr(common_data);
 
   return BT_COMPONENT_CLASS_INITIALIZE_METHOD_STATUS_OK;
 }
@@ -453,7 +453,7 @@ filter_message_iterator_initialize(
 }
 
 static void filter_finalize(bt_self_component_filter *self_component_filter) {
-  btx_common_data_destroy((common_data_t *)bt_self_component_get_data(
+  btx_internal_common_data_destroy((common_data_t *)bt_self_component_get_data(
       bt_self_component_filter_as_self_component(self_component_filter)));
 }
 
@@ -464,7 +464,8 @@ static void filter_message_iterator_finalize(
       (btx_message_iterator_t *)bt_self_message_iterator_get_data(
           self_message_iterator);
 
-  btx_downstream_message_iterator_finalize(message_iterator_private_data);
+  btx_internal_downstream_message_iterator_finalize(
+      message_iterator_private_data);
   assert(!message_iterator_private_data->head_mi);
   /* Free the allocated structure */
   free(message_iterator_private_data);
@@ -478,7 +479,7 @@ BT_PLUGIN_FILTER_COMPONENT_CLASS(<%= options[:'component-name'] %>,
                                  filter_message_iterator_next);
 
 BT_PLUGIN_FILTER_COMPONENT_CLASS_GET_SUPPORTED_MIP_VERSIONS_METHOD(
-    <%= options[:'component-name'] %>, btx_get_supported_mip_versions);
+    <%= options[:'component-name'] %>, btx_internal_get_supported_mip_versions);
 BT_PLUGIN_FILTER_COMPONENT_CLASS_INITIALIZE_METHOD(
     <%= options[:'component-name'] %>, filter_initialize);
 BT_PLUGIN_FILTER_COMPONENT_CLASS_FINALIZE_METHOD(

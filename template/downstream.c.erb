@@ -64,7 +64,7 @@ void btx_downstream_push_message(
   _btx_push_message(message_iterator_private_data, message);
 }
 
-void btx_downstream_message_iterator_finalize(
+void btx_internal_downstream_message_iterator_finalize(
     btx_message_iterator_t *message_iterator_private_data) {
   struct el *elt, *tmp;
   DL_FOREACH_SAFE(message_iterator_private_data->pool, elt, tmp) {
@@ -112,7 +112,7 @@ static void btx_streams_put_ref(bt_trace *trace) {
   <% end %>
 }
 
-void btx_downstream_trace_create(common_data_t *common_data,
+void btx_internal_downstream_trace_create(common_data_t *common_data,
                                  bt_self_component *self_component) {
   bt_trace_class *trace_class =
       btx_downstream_trace_class_create_rec(self_component);
@@ -121,7 +121,7 @@ void btx_downstream_trace_create(common_data_t *common_data,
   bt_trace_class_put_ref(trace_class);
 }
 
-void btx_downstream_trace_destroy(common_data_t *common_data) {
+void btx_internal_downstream_trace_destroy(common_data_t *common_data) {
   btx_streams_put_ref(common_data->downstream_trace); // ??
   /* We allocate it, we need to put ref */
   bt_trace_put_ref(common_data->downstream_trace);
