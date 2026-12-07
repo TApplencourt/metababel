@@ -386,7 +386,7 @@ class ContextBuilder
         Dispatcher.new(e, event_name, 'setter', index_stream_class, index_event_class, default_clock_class)
       end
 
-      body_declarator_classes = "\n" + Babeltrace2Gen.context(indent: 1) do
+      body_declarator_classes = Babeltrace2Gen.context(output: +"\n", indent: 1) do
         t.get_declarator(variable: '_trace_class', self_component: '_self_component')
       end
 
@@ -395,7 +395,7 @@ class ContextBuilder
                                  else
                                    t.environment.entries.map do |e|
                                      args = {}
-                                     body = "\n" + Babeltrace2Gen.context(indent: 1) do
+                                     body = Babeltrace2Gen.context(output: +"\n", indent: 1) do
                                        e.get_setter(trace: '_trace', arg_variables: args)
                                      end
                                      [args['outputs'].first, body]
