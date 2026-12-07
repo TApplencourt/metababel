@@ -258,5 +258,5 @@ CTF_ROUNDTRIP_BUG_CLOCK = CtfRoundtripBug.new(
   'src.ctf.fs aborts reading back timestamped events without packets (babeltrace 502ef2f72)', [2, 2]
 )
 CTF_ROUNDTRIP_BUG_BLOB = CtfRoundtripBug.new(
-  'sink.ctf.fs aborts destroying BLOB field classes (no BLOB case in fs_sink_ctf_field_class_destroy())', nil
+  'sink.ctf.fs aborts destroying BLOB field classes (babeltrace 82a465e02)', [2, 2]
 )
