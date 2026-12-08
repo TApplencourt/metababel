@@ -417,6 +417,11 @@ module Babeltrace2Gen
 
       cast_type = model.delete(:cast_type)
       cast_type_is_struct = model.delete(:cast_type_is_struct)
+      # A string can't hold the raw bytes of a struct: they contain null bytes
+      if cast_type_is_struct && key == 'string'
+        raise 'cast_type_is_struct is not supported on string fields: ' \
+              'use a blob_static field whose length is the size of the struct'
+      end
 
       fc = h.include?(key) ? h[key].from_h(parent, model) : BTFieldClass::Default.new(parent: parent)
 
@@ -639,33 +644,6 @@ module Babeltrace2Gen
     def get_declarator(trace_class:, variable:)
       pr "#{variable} = bt_field_class_string_create(#{trace_class});"
     end
-
-    def get_getter(field:, arg_variables:)
-      return super unless @cast_type_is_struct
-
-      bt_func_get = self.class.instance_variable_get(:@bt_func) % 'get'
-      variable = bt_get_variable(arg_variables).name
-
-      pr '// Dump string data to the struct.'
-      pr "memcpy(&#{variable}, #{bt_func_get}(#{field}), sizeof(#{variable}));"
-    end
-
-    def get_setter(field:, arg_variables:)
-      return super unless @cast_type_is_struct
-
-      variable = bt_get_variable(arg_variables).name
-
-      pr '// Dump data to a temporal string.'
-      pr "char *#{field}_temp = (char *)malloc(sizeof(#{variable}));"
-      pr "assert(#{field}_temp != NULL && \"Out of memory\");"
-      pr "memcpy(#{field}_temp, &#{variable}, sizeof(#{variable}));"
-      pr ''
-      pr '// Set string field with dumped data.'
-      pr "bt_field_string_clear(#{field});"
-      pr "bt_field_string_append_status #{field}_status = bt_field_string_append_with_length(#{field}, #{field}_temp, sizeof(#{variable}));"
-      pr "assert(#{field}_status == BT_FIELD_STRING_APPEND_STATUS_OK && \"Out of memory\");"
-      pr "free(#{field}_temp);"
-    end
   end
 
   class BTFieldClass::Array < BTFieldClass
@@ -832,7 +810,7 @@ module Babeltrace2Gen
     end
 
     # A fixed-length blob carries the raw bytes of a struct/union; reconstruct it
-    # by memcpy, mirroring BTFieldClass::String with cast_type_is_struct.
+    # by memcpy.
     def get_setter(field:, arg_variables:)
       variable = bt_get_variable(arg_variables).name
       pr "memcpy(bt_field_blob_get_data(#{field}), &#{variable}, #{@length});"
