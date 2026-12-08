@@ -47,6 +47,11 @@ def sanitize(str)
   str.gsub(/[^0-9A-Za-z_]/, '_')
 end
 
+# Id of the callbacks registered for a matching set_id
+def matching_callback_id(set_id)
+  "matching_#{sanitize(set_id)}"
+end
+
 class BaseDispatch
   def name_sanitized
     sanitize(@name)
@@ -141,7 +146,7 @@ class Dispatcher < BaseDispatch
   end
 end
 
-GeneratedArg = Struct.new(:type, :name)
+GeneratedArg = Babeltrace2Gen::GeneratedArg
 
 def erb_render_and_save(vars,
                         basename, out_folder, out_name: nil, prefix: 'btx_')
@@ -258,7 +263,7 @@ def get_dispatch_type(em, default_clock_class, context)
 
   name = em.set_id
   dispatch_type = DispatchType.new(
-    name, dispatch_type_args, "matching_#{sanitize(name)}", matched_dispatchers
+    name, dispatch_type_args, matching_callback_id(name), matched_dispatchers
   )
 
   # Update context for further events filtering.
@@ -354,7 +359,7 @@ class ContextBuilder
 
           em.register
         end
-        callback_types += event_classes.map { |em| "matching_#{sanitize(em.set_id)}" }
+        callback_types += event_classes.map { |em| matching_callback_id(em.set_id) }
       end
 
       static_callbacks = [StaticDispatcher.new('initialize_component',

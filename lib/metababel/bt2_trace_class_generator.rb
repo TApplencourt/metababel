@@ -25,6 +25,17 @@ module Babeltrace2Gen
     def bt_set_conditionally(guard)
       yield guard ? 'BT_TRUE' : 'BT_FALSE' unless guard.nil?
     end
+
+    # Declare field_class as <owner>_<suffix>, and set it with `setter(owner, ...)`
+    def declare_field_class(field_class, trace_class:, owner:, suffix:, setter:)
+      variable = "#{owner}_#{suffix}"
+      scope do
+        pr "bt_field_class *#{variable};"
+        field_class.get_declarator(trace_class: trace_class, variable: variable)
+        pr "#{setter}(#{owner}, #{variable});"
+        pr "bt_field_class_put_ref(#{variable});"
+      end
+    end
   end
 
   module BTLocator
@@ -206,23 +217,13 @@ module Babeltrace2Gen
         # We do not support packet_beginning_default_clock_snapshot (BT_FALSE) nor packet_end_default_clock_snapshot (BT_FALSE)
         pr "bt_stream_class_set_supports_packets(#{variable}, BT_TRUE, BT_FALSE, BT_FALSE);"
 
-        var_pc = "#{variable}_pc_fc"
-        scope do
-          pr "bt_field_class *#{var_pc};"
-          @packet_context_field_class.get_declarator(trace_class: trace_class, variable: var_pc)
-          pr "bt_stream_class_set_packet_context_field_class(#{variable}, #{var_pc});"
-          pr "bt_field_class_put_ref(#{var_pc});"
-        end
+        declare_field_class(@packet_context_field_class, trace_class: trace_class, owner: variable, suffix: 'pc_fc',
+                            setter: 'bt_stream_class_set_packet_context_field_class')
       end
 
       if @event_common_context_field_class
-        var_ecc = "#{variable}_ecc_fc"
-        scope do
-          pr "bt_field_class *#{var_ecc};"
-          @event_common_context_field_class.get_declarator(trace_class: trace_class, variable: var_ecc)
-          pr "bt_stream_class_set_event_common_context_field_class(#{variable}, #{var_ecc});"
-          pr "bt_field_class_put_ref(#{var_ecc});"
-        end
+        declare_field_class(@event_common_context_field_class, trace_class: trace_class, owner: variable,
+                            suffix: 'ecc_fc', setter: 'bt_stream_class_set_event_common_context_field_class')
       end
       # Need to do is after common_context because it can refer members to those
       bt_set_conditionally(@assigns_automatic_event_class_id) do |v|
@@ -247,6 +248,7 @@ module Babeltrace2Gen
   end
 
   class BTEventClass
+    include BTUtils
     include BTPrinter
     include BTLocator
     include BTMatch
@@ -287,49 +289,30 @@ module Babeltrace2Gen
       pr "bt_event_class_set_name(#{variable}, \"#{@name}\");" if @name
 
       if @specific_context_field_class
-        var_name = "#{variable}_sc_fc"
-        scope do
-          pr "bt_field_class *#{var_name};"
-          @specific_context_field_class.get_declarator(trace_class: trace_class, variable: var_name)
-          pr "bt_event_class_set_specific_context_field_class(#{variable}, #{var_name});"
-          pr "bt_field_class_put_ref(#{var_name});"
-        end
+        declare_field_class(@specific_context_field_class, trace_class: trace_class, owner: variable, suffix: 'sc_fc',
+                            setter: 'bt_event_class_set_specific_context_field_class')
       end
 
       return unless @payload_field_class
 
-      var_name = "#{variable}_p_fc"
-      scope do
-        pr "bt_field_class *#{var_name};"
-        @payload_field_class.get_declarator(trace_class: trace_class, variable: var_name)
-        pr "bt_event_class_set_payload_field_class(#{variable}, #{var_name});"
-        pr "bt_field_class_put_ref(#{var_name});"
-      end
+      declare_field_class(@payload_field_class, trace_class: trace_class, owner: variable, suffix: 'p_fc',
+                          setter: 'bt_event_class_set_payload_field_class')
+    end
+
+    # The event's fields, in order: [field class, variable suffix, bt_event_borrow_<scope>_field]
+    def fields
+      [[rec_stream_class.event_common_context_field_class, 'cc_f', 'common_context'],
+       [@specific_context_field_class, 'sc_f', 'specific_context'],
+       [@payload_field_class, 'p_f', 'payload']].select(&:first)
     end
 
     def get_setter(event:, arg_variables:)
-      if rec_stream_class.event_common_context_field_class
-        field = "#{event}_cc_f"
+      fields.each do |field_class, suffix, scope_name|
+        field = "#{event}_#{suffix}"
         scope do
-          pr "bt_field *#{field} = bt_event_borrow_common_context_field(#{event});"
-          rec_stream_class.event_common_context_field_class.get_setter(variable: field, arg_variables: arg_variables)
+          pr "bt_field *#{field} = bt_event_borrow_#{scope_name}_field(#{event});"
+          field_class.get_setter(variable: field, arg_variables: arg_variables)
         end
-      end
-
-      if @specific_context_field_class
-        field = "#{event}_sc_f"
-        scope do
-          pr "bt_field *#{field} = bt_event_borrow_specific_context_field(#{event});"
-          @specific_context_field_class.get_setter(variable: field, arg_variables: arg_variables)
-        end
-      end
-
-      return unless @payload_field_class
-
-      field = "#{event}_p_f"
-      scope do
-        pr "bt_field *#{field} = bt_event_borrow_payload_field(#{event});"
-        @payload_field_class.get_setter(variable: field, arg_variables: arg_variables)
       end
     end
 
@@ -343,28 +326,12 @@ module Babeltrace2Gen
         end
       end
 
-      if rec_stream_class.event_common_context_field_class
-        field = "#{event}_cc_f"
+      fields.each do |field_class, suffix, scope_name|
+        field = "#{event}_#{suffix}"
         scope do
-          pr "const bt_field *#{field} = bt_event_borrow_common_context_field_const(#{event});"
-          rec_stream_class.event_common_context_field_class.get_getter(variable: field, arg_variables: arg_variables)
+          pr "const bt_field *#{field} = bt_event_borrow_#{scope_name}_field_const(#{event});"
+          field_class.get_getter(variable: field, arg_variables: arg_variables)
         end
-      end
-
-      if @specific_context_field_class
-        field = "#{event}_sc_f"
-        scope do
-          pr "const bt_field *#{field} = bt_event_borrow_specific_context_field_const(#{event});"
-          @specific_context_field_class.get_getter(variable: field, arg_variables: arg_variables)
-        end
-      end
-
-      return unless @payload_field_class
-
-      field = "#{event}_p_f"
-      scope do
-        pr "const bt_field *#{field} = bt_event_borrow_payload_field_const(#{event});"
-        @payload_field_class.get_getter(variable: field, arg_variables: arg_variables)
       end
     end
   end
@@ -375,6 +342,11 @@ module Babeltrace2Gen
     include BTMatch
 
     using HashRefinements
+
+    # Set by each subclass: C type and bt_field_*_%s_value accessors
+    class << self
+      attr_reader :bt_type, :bt_func, :bt_type_internal
+    end
 
     BT_MATCH_ATTRS = %i[type cast_type cast_type_is_struct].freeze
 
@@ -444,9 +416,9 @@ module Babeltrace2Gen
 
       type =
         if is_array
-          "#{element_field_class.class.instance_variable_get(:@bt_type)}*"
+          "#{element_field_class.class.bt_type}*"
         else
-          self.class.instance_variable_get(:@bt_type)
+          self.class.bt_type
         end
       var = GeneratedArg.new(@cast_type || type, rec_member_class.name)
 
@@ -455,17 +427,17 @@ module Babeltrace2Gen
     end
 
     def get_getter(field:, arg_variables:)
-      bt_func_get = self.class.instance_variable_get(:@bt_func) % 'get'
+      bt_func_get = self.class.bt_func % 'get'
       variable = bt_get_variable(arg_variables).name
       cast_func = @cast_type ? "(#{@cast_type})" : ''
       pr "#{variable} = #{cast_func}#{bt_func_get}(#{field});"
     end
 
     def get_setter(field:, arg_variables:)
-      bt_func_get = self.class.instance_variable_get(:@bt_func) % 'set'
+      bt_func_get = self.class.bt_func % 'set'
       variable = bt_get_variable(arg_variables).name
       # We always explicitly cast to the proper bebeltrace type when sending messages.
-      pr "#{bt_func_get}(#{field}, (#{self.class.instance_variable_get(:@bt_type)})#{variable});"
+      pr "#{bt_func_get}(#{field}, (#{self.class.bt_type})#{variable});"
     end
   end
 
@@ -573,6 +545,10 @@ module Babeltrace2Gen
       extend BTFromH
       include BTPrinter
 
+      class << self
+        attr_reader :bt_type_internal
+      end
+
       def initialize(parent:, label:, integer_range_set:)
         @parent = parent
         @label = label
@@ -581,7 +557,7 @@ module Babeltrace2Gen
       end
 
       def get_declarator(field_class:)
-        bt_type_internal = self.class.instance_variable_get(:@bt_type_internal)
+        bt_type_internal = self.class.bt_type_internal
         scope do
           pr "bt_integer_range_set_#{bt_type_internal} *#{field_class}_range;"
           pr "#{field_class}_range = bt_integer_range_set_#{bt_type_internal}_create();"
@@ -603,7 +579,7 @@ module Babeltrace2Gen
     end
 
     def get_declarator(trace_class:, variable:)
-      bt_type_internal = self.class.instance_variable_get(:@bt_type_internal)
+      bt_type_internal = self.class.bt_type_internal
       pr "#{variable} = bt_field_class_enumeration_#{bt_type_internal}_create(#{trace_class});"
       @mappings.each do |mapping|
         mapping.get_declarator(field_class: variable)
@@ -647,11 +623,27 @@ module Babeltrace2Gen
   end
 
   class BTFieldClass::Array < BTFieldClass
+    using HashRefinements
+
     attr_reader :element_field_class
 
     def initialize(parent:, element_field_class:)
       @parent = parent
       @element_field_class = BTFieldClass.from_h(self, element_field_class)
+    end
+
+    private
+
+    # Set (setter) or get (getter) each of the `length` elements from/to usr_var[_i]
+    def pr_elements(accessor, field:, length:, usr_var:, arg_variables:)
+      const, suffix = accessor == :get_getter ? ['const ', '_const'] : ['', '']
+      pr "for(uint64_t _i=0; _i < #{length} ; _i++)"
+      scope do
+        v = "#{field}_e"
+        pr "#{const}bt_field* #{v} = bt_field_array_borrow_element_field_by_index#{suffix}(#{field}, _i);"
+        arg_variables.fetch_append('internal', GeneratedArg.new('', "#{usr_var.name}[_i]"))
+        @element_field_class.public_send(accessor, field: v, arg_variables: arg_variables)
+      end
     end
   end
 
@@ -678,26 +670,14 @@ module Babeltrace2Gen
 
     def get_setter(field:, arg_variables:)
       usr_var = bt_get_variable(arg_variables, is_array: true)
-      pr "for(uint64_t _i=0; _i < #{@length} ; _i++)"
-      scope do
-        v = "#{field}_e"
-        pr "bt_field* #{v} = bt_field_array_borrow_element_field_by_index(#{field}, _i);"
-        arg_variables.fetch_append('internal', GeneratedArg.new('', "#{usr_var.name}[_i]"))
-        @element_field_class.get_setter(field: v, arg_variables: arg_variables)
-      end
+      pr_elements(:get_setter, field: field, length: @length, usr_var: usr_var, arg_variables: arg_variables)
     end
 
     def get_getter(field:, arg_variables:)
       length = @length
       usr_var = bt_get_variable(arg_variables, is_array: true)
       pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(*#{usr_var.name}));"
-      pr "for(uint64_t _i=0; _i < #{length} ; _i++)"
-      scope do
-        v = "#{field}_e"
-        pr "const bt_field* #{v} = bt_field_array_borrow_element_field_by_index_const(#{field}, _i);"
-        arg_variables.fetch_append('internal', GeneratedArg.new('', "#{usr_var.name}[_i]"))
-        @element_field_class.get_getter(field: v, arg_variables: arg_variables)
-      end
+      pr_elements(:get_getter, field: field, length: length, usr_var: usr_var, arg_variables: arg_variables)
     end
   end
 
@@ -755,13 +735,7 @@ module Babeltrace2Gen
       length_field = length_field_member
       pr "bt_field_array_dynamic_set_length(#{field}, #{length_field.name});"
       usr_var = bt_get_variable(arg_variables, is_array: true)
-      pr "for(uint64_t _i=0; _i < #{length_field.name} ; _i++)"
-      scope do
-        v = "#{field}_e"
-        pr "bt_field* #{v} = bt_field_array_borrow_element_field_by_index(#{field}, _i);"
-        arg_variables.fetch_append('internal', GeneratedArg.new('', "#{usr_var.name}[_i]"))
-        @element_field_class.get_setter(field: v, arg_variables: arg_variables)
-      end
+      pr_elements(:get_setter, field: field, length: length_field.name, usr_var: usr_var, arg_variables: arg_variables)
     end
 
     def get_getter(field:, arg_variables:)
@@ -769,13 +743,7 @@ module Babeltrace2Gen
       pr "uint64_t #{length} = bt_field_array_get_length(#{field});"
       usr_var = bt_get_variable(arg_variables, is_array: true)
       pr "#{usr_var.name} = (#{usr_var.type}) malloc(#{length} * sizeof(*#{usr_var.name}));"
-      pr "for(uint64_t _i=0; _i < #{length} ; _i++)"
-      scope do
-        v = "#{field}_e"
-        pr "const bt_field* #{v} = bt_field_array_borrow_element_field_by_index_const(#{field}, _i);"
-        arg_variables.fetch_append('internal', GeneratedArg.new('', "#{usr_var.name}[_i]"))
-        @element_field_class.get_getter(field: v, arg_variables: arg_variables)
-      end
+      pr_elements(:get_getter, field: field, length: length, usr_var: usr_var, arg_variables: arg_variables)
     end
   end
 
@@ -981,9 +949,8 @@ module Babeltrace2Gen
     end
   end
 
-  class BTFieldClass::Option::WithSelectorField::IntegerUnsigned < BTFieldClass::Option::WithSelectorField
-    extend BTFromH
-
+  # Integer selector: the option is set when the selector is in selector_ranges
+  class BTFieldClass::Option::WithSelectorField::Integer < BTFieldClass::Option::WithSelectorField
     attr_reader :selector_ranges
 
     def initialize(parent:, field_class:, selector_field_path:, selector_ranges:)
@@ -992,15 +959,12 @@ module Babeltrace2Gen
     end
   end
 
-  class BTFieldClass::Option::WithSelectorField::IntegerSigned < BTFieldClass::Option::WithSelectorField
+  class BTFieldClass::Option::WithSelectorField::IntegerUnsigned < BTFieldClass::Option::WithSelectorField::Integer
     extend BTFromH
+  end
 
-    attr_reader :selector_ranges
-
-    def initialize(parent:, field_class:, selector_field_path:, selector_ranges:)
-      @selector_ranges = selector_ranges
-      super(parent: parent, field_class: field_class, selector_field_path: selector_field_path)
-    end
+  class BTFieldClass::Option::WithSelectorField::IntegerSigned < BTFieldClass::Option::WithSelectorField::Integer
+    extend BTFromH
   end
 
   class BTFieldClass::Variant < BTFieldClass
@@ -1084,6 +1048,10 @@ module Babeltrace2Gen
 
     using HashRefinements
 
+    class << self
+      attr_reader :bt_type, :bt_type_set
+    end
+
     BT_MATCH_ATTRS = %i[name type].freeze
 
     attr_accessor :name, :type
@@ -1117,12 +1085,12 @@ module Babeltrace2Gen
 
     def get_setter(trace:, arg_variables:)
       var_name = bt_get_variable(arg_variables).name
-      bt_type_set = self.class.instance_variable_get(:@bt_type_set)
+      bt_type_set = self.class.bt_type_set
       pr "bt_trace_set_environment_entry_#{bt_type_set}(#{trace}, \"#{var_name}\", #{var_name});"
     end
 
     def bt_get_variable(arg_variables = {})
-      var = GeneratedArg.new(self.class.instance_variable_get(:@bt_type), @name)
+      var = GeneratedArg.new(self.class.bt_type, @name)
       arg_variables.fetch_append('outputs', var)
     end
   end

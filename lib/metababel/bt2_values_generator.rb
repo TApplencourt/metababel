@@ -6,6 +6,11 @@ module Babeltrace2Gen
   class BTValueCLass
     attr_accessor :cast_type
 
+    # Set by each scalar subclass
+    class << self
+      attr_reader :bt_type, :bt_type_is, :bt_return_type, :bt_default_value
+    end
+
     def self.from_h(model)
       key = model.delete(:type)
       raise "No type in #{model}" unless key
@@ -41,9 +46,9 @@ module Babeltrace2Gen
 
     def get(name, val)
       cast_func = @cast_type ? "(#{@cast_type})" : ''
-      bt_default_value = self.class.instance_variable_get(:@bt_default_value)
-      bt_type = self.class.instance_variable_get(:@bt_type)
-      bt_type_is = self.class.instance_variable_get(:@bt_type_is)
+      bt_default_value = self.class.bt_default_value
+      bt_type = self.class.bt_type
+      bt_type_is = self.class.bt_type_is
 
       default_value = @usr_default_value || bt_default_value
 
@@ -81,7 +86,7 @@ module Babeltrace2Gen
 
     def get_struct_definition(_name)
       @entries.map do |e|
-        type = e.cast_type || e.class.instance_variable_get(:@bt_return_type)
+        type = e.cast_type || e.class.bt_return_type
         "  #{type} #{e.name};"
       end.join("\n")
     end
@@ -94,7 +99,7 @@ module Babeltrace2Gen
     @bt_default_value = 'BT_FALSE'
 
     def initialize(name, usr_default_value)
-      bt_type = self.class.instance_variable_get(:@bt_type)
+      bt_type = self.class.bt_type
       if !usr_default_value.nil? && !%w[BT_TRUE BT_FALSE].include?(usr_default_value)
         raise "Bad default_value for '#{name}' in params.yaml, it must be #{bt_type} (BT_TRUE or BT_FALSE) but provided '#{usr_default_value}'."
       end
@@ -110,7 +115,7 @@ module Babeltrace2Gen
     @bt_default_value = 'NULL'
 
     def initialize(name, usr_default_value)
-      bt_type = self.class.instance_variable_get(:@bt_type)
+      bt_type = self.class.bt_type
       # Every object that can be converted to string is being supported.
       if !usr_default_value.nil? && !usr_default_value.respond_to?(:to_s)
         raise "Bad default_value for '#{name}' in params.yaml, it must be #{bt_type} but provided '#{usr_default_value}'."
@@ -127,7 +132,7 @@ module Babeltrace2Gen
     @bt_default_value = '+0'
 
     def initialize(name, usr_default_value)
-      bt_type = self.class.instance_variable_get(:@bt_type)
+      bt_type = self.class.bt_type
       if !usr_default_value.nil? && (!usr_default_value.is_a?(Integer) || !usr_default_value.between?(0,
                                                                                                       (2**64) - 1))
         raise "Bad default_value for '#{name}' in params.yaml, it must be #{bt_type} and must be in [0, 2**64 - 1], but provided '#{usr_default_value}'."
@@ -144,7 +149,7 @@ module Babeltrace2Gen
     @bt_default_value = '0'
 
     def initialize(name, usr_default_value)
-      bt_type = self.class.instance_variable_get(:@bt_type)
+      bt_type = self.class.bt_type
       if !usr_default_value.nil? && (!usr_default_value.is_a?(Integer) || !usr_default_value.between?(-2**63,
                                                                                                       (2**63) - 1))
         raise "Bad default_value for '#{name}' in params.yaml, it must be #{bt_type} and must be in [-2**63, 2**63 - 1], but provided '#{usr_default_value}'."
